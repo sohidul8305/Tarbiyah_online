@@ -1380,6 +1380,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
     paymentMethod: "Cash",
     transactionId: "",
     notes: "",
+    batchSchedule: "",
   });
 
   /* ---------- Class ---------- */
@@ -1938,6 +1939,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
       paymentMethod: "Cash",
       transactionId: "",
       notes: "",
+      batchSchedule: "",
     });
     setShowStudentModal(true);
   };
@@ -1963,6 +1965,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
       paymentMethod: s.paymentMethod || "Cash",
       transactionId: s.transactionId || "",
       notes: s.notes || "",
+      batchSchedule: getStudentSlot(s),
     });
     setShowStudentModal(true);
   };
@@ -2022,6 +2025,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
         paymentMethod: studentForm.paymentMethod,
         transactionId: studentForm.transactionId,
         notes: studentForm.notes,
+        batchSchedule: (studentForm.batchSchedule || "").trim(),
       };
 
       let res, data;
@@ -2076,6 +2080,20 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
         data = await res.json();
 
         if (data.success) {
+          // ✅ Class Time নিশ্চিত করা — backend create-এ না রাখলে update দিয়ে সেভ
+          const newId = data.student?._id;
+          if (payload.batchSchedule && newId && !data.student?.batchSchedule) {
+            try {
+              await fetch(`${API_URL}/api/batch-students/update/${newId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ batchSchedule: payload.batchSchedule }),
+              });
+            } catch (timeErr) {
+              console.warn("⚠️ Class Time save failed:", timeErr);
+            }
+          }
+
           // ✅ Step 1: Refetch students list (source of truth)
           await fetchDbStudents();
 
@@ -2092,6 +2110,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
             <div style="text-align: left; font-size: 13px;">
               <p><strong>Name:</strong> ${payload.name}</p>
               <p><strong>Batch:</strong> ${batch?.name || ""}</p>
+              <p><strong>Class Time:</strong> ${payload.batchSchedule || "দেওয়া হয়নি"}</p>
               <p><strong>Due:</strong> ৳${data.student?.dueAmount ?? 0}</p>
               <p><strong>Batch Total:</strong> ${data.batchStudentCount ?? "?"} students</p>
               <hr style="margin: 10px 0;">
@@ -3280,105 +3299,280 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
                   subtitle={`"${studentSearch}" — এর সাথে কোনো student মেলেনি`}
                 />
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {filteredStudents.map((stu) => {
-                    const due = calcDue(stu);
-                    const paid = calcPaid(stu);
-                    return (
-                      <div
-                        key={stu._id}
-                        className="bg-white border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all"
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
-                            {stu.name?.charAt(0)?.toUpperCase() || "S"}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="font-bold text-sm text-gray-800 truncate">
-                              {stu.name}
-                            </p>
-                            <p className="text-[10px] text-gray-500 flex items-center gap-1">
-                              <FaIdCard size={9} /> {stu.studentId}
-                            </p>
-                            {stu.phone && (
-                              <p className="text-[10px] text-gray-500 flex items-center gap-1">
-                                <FaPhone size={9} /> {stu.phone}
-                              </p>
-                            )}
-                            {stu.course && (
-                              <p className="text-[10px] text-indigo-600 font-semibold truncate mt-0.5">
-                                {stu.course}
-                              </p>
-                            )}
-                            {getStudentSlot(stu) && (
-                              <p className="text-[10px] text-teal-700 font-semibold flex items-center gap-1 mt-0.5">
-                                <FaClock size={9} /> Class Time:{" "}
-                                {getStudentSlot(stu)}
-                              </p>
-                            )}
-                          </div>
-                          <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded-full ${
-                              stu.paymentStatus === "Paid"
-                                ? "bg-green-100 text-green-700"
-                                : stu.paymentStatus === "Partial"
-                                  ? "bg-yellow-100 text-yellow-700"
-                                  : "bg-red-100 text-red-700"
-                            }`}
+                <div className="bg-white border border-gray-300 rounded-xl shadow-sm overflow-hidden">
+                  <div className="overflow-auto max-h-[70vh]">
+                    <table className="w-full text-xs border-collapse min-w-[1500px]">
+                      <thead className="sticky top-0 z-20">
+                        <tr className="bg-gradient-to-r from-[#004d4d] to-[#006666] text-white">
+                          {[
+                            "#",
+                            "Student",
+                            "Student ID",
+                            "Password",
+                            "Phone",
+                            "Country",
+                            "Course",
+                            "Class Time",
+                            "Admission",
+                            "Course Fee",
+                            "Monthly Fee",
+                            "Scholarship",
+                            "Paid",
+                            "Due",
+                            "Status",
+                            "Method",
+                            "Txn ID",
+                            "Notes",
+                            "Action",
+                          ].map((h, i) => (
+                            <th
+                              key={h}
+                              className={`px-3 py-2.5 text-left font-bold whitespace-nowrap border border-white/10 ${
+                                i === 1 ? "sticky left-0 z-30 bg-[#005555]" : ""
+                              }`}
+                            >
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {filteredStudents.map((stu, idx) => {
+                          const due = calcDue(stu);
+                          const paid = calcPaid(stu);
+                          const slot = getStudentSlot(stu);
+                          const rowBg =
+                            idx % 2 === 0 ? "bg-white" : "bg-gray-50";
+                          const cell =
+                            "px-3 py-2 border border-gray-200 whitespace-nowrap text-gray-700";
+
+                          return (
+                            <tr
+                              key={stu._id}
+                              className={`${rowBg} hover:bg-teal-50 transition-colors`}
+                            >
+                              {/* # */}
+                              <td
+                                className={`${cell} text-center font-bold text-gray-500`}
+                              >
+                                {idx + 1}
+                              </td>
+
+                              {/* Student (sticky) */}
+                              <td
+                                className={`${cell} sticky left-0 z-10 bg-inherit shadow-[2px_0_4px_-2px_rgba(0,0,0,0.15)]`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
+                                    {stu.name?.charAt(0)?.toUpperCase() || "S"}
+                                  </div>
+                                  <span className="font-bold text-gray-800">
+                                    {stu.name}
+                                  </span>
+                                </div>
+                              </td>
+
+                              {/* Student ID */}
+                              <td
+                                className={`${cell} font-mono text-indigo-700 font-semibold`}
+                              >
+                                {stu.studentId || "—"}
+                              </td>
+
+                              {/* Password */}
+                              <td className={cell}>
+                                <PasswordCell value={stu.password} />
+                              </td>
+
+                              {/* Phone */}
+                              <td className={cell}>{stu.phone || "—"}</td>
+
+                              {/* Country */}
+                              <td className={cell}>{stu.country || "—"}</td>
+
+                              {/* Course */}
+                              <td
+                                className={`${cell} text-indigo-600 font-semibold`}
+                              >
+                                {stu.course || "—"}
+                              </td>
+
+                              {/* Class Time */}
+                              <td className={cell}>
+                                {slot ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-full">
+                                    <FaClock size={9} /> {slot}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-orange-50 text-orange-600 border border-orange-200 px-2 py-0.5 rounded-full">
+                                    Time নেই
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* Admission */}
+                              <td className={cell}>
+                                {stu.admissionDate
+                                  ? String(stu.admissionDate).slice(0, 10)
+                                  : "—"}
+                              </td>
+
+                              {/* Fees */}
+                              <td
+                                className={`${cell} text-right font-semibold`}
+                              >
+                                ৳{Number(stu.courseFee) || 0}
+                              </td>
+                              <td
+                                className={`${cell} text-right font-semibold`}
+                              >
+                                ৳{Number(stu.monthlyFee) || 0}
+                              </td>
+
+                              {/* Scholarship */}
+                              <td className={`${cell} text-right`}>
+                                {Number(stu.scholarshipAmount) > 0 ? (
+                                  <span
+                                    title={stu.scholarshipNote || ""}
+                                    className="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200"
+                                  >
+                                    🎓 ৳{stu.scholarshipAmount}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-400">—</span>
+                                )}
+                              </td>
+
+                              {/* Paid */}
+                              <td
+                                className={`${cell} text-right font-bold text-green-700`}
+                              >
+                                ৳{paid}
+                              </td>
+
+                              {/* Due */}
+                              <td
+                                className={`${cell} text-right font-bold ${
+                                  due > 0 ? "text-red-600" : "text-green-600"
+                                }`}
+                              >
+                                ৳{due}
+                              </td>
+
+                              {/* Status */}
+                              <td className={cell}>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    stu.paymentStatus === "Paid"
+                                      ? "bg-green-100 text-green-700"
+                                      : stu.paymentStatus === "Partial"
+                                        ? "bg-yellow-100 text-yellow-700"
+                                        : "bg-red-100 text-red-700"
+                                  }`}
+                                >
+                                  {stu.paymentStatus || "Unpaid"}
+                                </span>
+                              </td>
+
+                              {/* Method */}
+                              <td className={cell}>
+                                {stu.paymentMethod || "—"}
+                              </td>
+
+                              {/* Txn ID */}
+                              <td className={`${cell} font-mono`}>
+                                {stu.transactionId || "—"}
+                              </td>
+
+                              {/* Notes */}
+                              <td
+                                className={`${cell} max-w-[180px] truncate`}
+                                title={stu.notes || ""}
+                              >
+                                {stu.notes || "—"}
+                              </td>
+
+                              {/* Action */}
+                              <td className={cell}>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    onClick={() => openPaymentModal(stu)}
+                                    title="Record Payment"
+                                    className="p-1.5 rounded-md text-green-700 bg-green-50 hover:bg-green-100"
+                                  >
+                                    <FaMoneyCheckAlt size={12} />
+                                  </button>
+                                  <button
+                                    onClick={() => openEditStudent(stu)}
+                                    title="Edit"
+                                    className="p-1.5 rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100"
+                                  >
+                                    <FaEdit size={12} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteStudent(stu._id)}
+                                    title="Delete"
+                                    className="p-1.5 rounded-md text-red-700 bg-red-50 hover:bg-red-100"
+                                  >
+                                    <FaTrash size={12} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+
+                      {/* Total row */}
+                      <tfoot className="sticky bottom-0 z-20">
+                        <tr className="bg-gray-100 font-bold text-gray-800">
+                          <td
+                            colSpan={9}
+                            className="px-3 py-2.5 border border-gray-300 text-right"
                           >
-                            {stu.paymentStatus || "Unpaid"}
-                          </span>
-                        </div>
-
-                        {Number(stu.scholarshipAmount) > 0 && (
-                          <div className="mt-2 bg-purple-50 rounded-md py-1 px-2 flex justify-between items-center">
-                            <span className="text-[9px] text-purple-700 font-semibold">
-                              🎓 Scholarship
-                            </span>
-                            <span className="text-[10px] font-bold text-purple-800">
-                              ৳{stu.scholarshipAmount}
-                            </span>
-                          </div>
-                        )}
-
-                        <div className="mt-3 grid grid-cols-2 gap-1.5 text-center">
-                          <div className="bg-green-50 rounded-md py-1.5">
-                            <p className="text-[9px] text-green-600">Paid</p>
-                            <p className="text-[11px] font-bold text-green-700">
-                              ৳{paid}
-                            </p>
-                          </div>
-                          <div className="bg-red-50 rounded-md py-1.5">
-                            <p className="text-[9px] text-red-600">Due</p>
-                            <p className="text-[11px] font-bold text-red-700">
-                              ৳{due}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 grid grid-cols-3 gap-1 pt-3 border-t border-gray-100">
-                          <MiniBtn
-                            icon={<FaMoneyCheckAlt size={11} />}
-                            label="Pay"
-                            color="green"
-                            onClick={() => openPaymentModal(stu)}
-                          />
-                          <MiniBtn
-                            icon={<FaEdit size={11} />}
-                            label="Edit"
-                            color="indigo"
-                            onClick={() => openEditStudent(stu)}
-                          />
-                          <MiniBtn
-                            icon={<FaTrash size={11} />}
-                            label="Del"
-                            color="red"
-                            onClick={() => handleDeleteStudent(stu._id)}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                            Total ({filteredStudents.length} students)
+                          </td>
+                          <td className="px-3 py-2.5 border border-gray-300 text-right">
+                            ৳
+                            {filteredStudents.reduce(
+                              (s, x) => s + (Number(x.courseFee) || 0),
+                              0,
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 border border-gray-300 text-right">
+                            ৳
+                            {filteredStudents.reduce(
+                              (s, x) => s + (Number(x.monthlyFee) || 0),
+                              0,
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 border border-gray-300 text-right text-purple-700">
+                            ৳
+                            {filteredStudents.reduce(
+                              (s, x) => s + (Number(x.scholarshipAmount) || 0),
+                              0,
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 border border-gray-300 text-right text-green-700">
+                            ৳
+                            {filteredStudents.reduce(
+                              (s, x) => s + calcPaid(x),
+                              0,
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 border border-gray-300 text-right text-red-600">
+                            ৳
+                            {filteredStudents.reduce(
+                              (s, x) => s + calcDue(x),
+                              0,
+                            )}
+                          </td>
+                          <td colSpan={5} className="border border-gray-300" />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -4442,6 +4636,54 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
                   />
                 </div>
 
+                {/* ✅ Class Time — admin নিজে লিখতে পারবে */}
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                    Class Time
+                  </label>
+                  <input
+                    type="text"
+                    list="classTimeOptions"
+                    value={studentForm.batchSchedule}
+                    onChange={(e) =>
+                      setStudentForm({
+                        ...studentForm,
+                        batchSchedule: e.target.value,
+                      })
+                    }
+                    className="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-xs"
+                    placeholder="যেমন: 6:00 AM - 8:00 AM"
+                  />
+                  <datalist id="classTimeOptions">
+                    {batchSlots.map((slot) => (
+                      <option key={slot} value={slot} />
+                    ))}
+                  </datalist>
+                  {batchSlots.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {batchSlots.map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() =>
+                            setStudentForm({
+                              ...studentForm,
+                              batchSchedule: slot,
+                            })
+                          }
+                          className={`text-[10px] font-semibold px-2 py-1 rounded-full border transition-colors ${
+                            studentForm.batchSchedule === slot
+                              ? "bg-teal-600 text-white border-teal-600"
+                              : "bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100"
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <label className="block text-[11px] font-semibold text-gray-700 mb-1">
                     Monthly Fee (৳)
@@ -5354,6 +5596,21 @@ const GradeRow = ({
         </button>
       </td>
     </tr>
+  );
+};
+const PasswordCell = ({ value }) => {
+  const [show, setShow] = React.useState(false);
+  if (!value) return <span className="text-gray-400">—</span>;
+  return (
+    <button
+      type="button"
+      onClick={() => setShow(!show)}
+      title={show ? "Hide" : "Show"}
+      className="font-mono text-[11px] text-gray-700 hover:text-indigo-700"
+    >
+      {show ? value : "••••••••"}{" "}
+      <span className="ml-1">{show ? "🙈" : "👁️"}</span>
+    </button>
   );
 };
 
