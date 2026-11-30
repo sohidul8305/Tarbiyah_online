@@ -83,13 +83,14 @@ const DiplomaDetails = () => {
   };
 
   // ---------- Instructors ----------
+  // NOTE: title/subtitle তে \n ব্যবহার করা হয়েছে যাতে পর পর লাইন আসে
   const instructors = [
     {
       id: 1,
       name: "Professor Mokhter Ahmad",
       title: t({
-        en: "Chairman, Tarbiyah Education Network",
-        bn: "চেয়ারম্যান, তারবিয়াহ এডুকেশন নেটওয়ার্ক",
+        en: "Chairman,\nTarbiyah Education Network",
+        bn: "চেয়ারম্যান,\nতারবিয়াহ এডুকেশন নেটওয়ার্ক",
       }),
       image: ProfessorImg,
     },
@@ -97,8 +98,8 @@ const DiplomaDetails = () => {
       id: 2,
       name: "Dr. Abu Bakr Muhammad Zakaria",
       title: t({
-        en: "Prof. Islamic University, Kushtia",
-        bn: "অধ্যাপক, ইসলামী বিশ্ববিদ্যালয়, কুষ্টিয়া",
+        en: "Prof. Islamic University,\nKushtia",
+        bn: "অধ্যাপক, ইসলামী বিশ্ববিদ্যালয়,\nকুষ্টিয়া",
       }),
       subtitle: t({
         en: "Comparative Theology and Aqeedah",
@@ -110,8 +111,8 @@ const DiplomaDetails = () => {
       id: 3,
       name: "Dr. Zubair Ehsanul Haque",
       title: t({
-        en: "Department Head, Dhaka University",
-        bn: "বিভাগীয় প্রধান, ঢাকা বিশ্ববিদ্যালয়",
+        en: "Former Head of Arabic Department,\nDhaka University",
+        bn: "সাবেক বিভাগীয় প্রধান, আরবি বিভাগ,\nঢাকা বিশ্ববিদ্যালয়",
       }),
       subtitle: t({
         en: "Subject: Arabic Language",
@@ -123,8 +124,8 @@ const DiplomaDetails = () => {
       id: 4,
       name: "Dr. Mir Manzoor Mahmud",
       title: t({
-        en: "Prof. Manarat Int. University",
-        bn: "অধ্যাপক, মানারাত ইন্টারন্যাশনাল ইউনিভার্সিটি",
+        en: "Additional Registrar (In-Charge)\nCurriculum Development & Evaluation Center\nNational University, Gazipur, Dhaka",
+        bn: "অতিরিক্ত রেজিস্ট্রার (ভারপ্রাপ্ত)\nকারিকুলাম ডেভেলপমেন্ট ও মূল্যায়ন কেন্দ্র\nজাতীয় বিশ্ববিদ্যালয়, গাজীপুর, ঢাকা",
       }),
       subtitle: t({
         en: "Subject: Seerah and History of Islam",
@@ -149,12 +150,12 @@ const DiplomaDetails = () => {
       id: 6,
       name: "Dr. Mohammad Obaidullah",
       title: t({
-        en: "Bangladesh Islamic University",
-        bn: "বাংলাদেশ ইসলামী বিশ্ববিদ্যালয়",
+        en: "PhD in Usuluddin and Comparative Religion, IIUM\nTeacher at University of Rajshahi",
+        bn: "পিএইচডি ইন উসুলুদ্দিন ও তুলনামূলক ধর্মতত্ত্ব, IIUM\nশিক্ষক, রাজশাহী বিশ্ববিদ্যালয়",
       }),
       subtitle: t({
-        en: "School of Arts and Humanities, Manarat International University",
-        bn: "কলা ও মানবিক অনুষদ, মানারাত ইন্টারন্যাশনাল ইউনিভার্সিটি",
+        en: "Subject: Fiqhul Muamalat",
+        bn: "বিষয়: ফিকহুল মুআমালাত",
       }),
       image: UbadullahImg,
     },
@@ -173,8 +174,8 @@ const DiplomaDetails = () => {
       name: "Ustad Hossain Mohammad Hridoy",
       title: t({ en: "Coordinator", bn: "সমন্বয়ক" }),
       subtitle: t({
-        en: "Department of Islamic Studies, Tarbiyah Education Network",
-        bn: "ইসলামিক স্টাডিজ বিভাগ, তারবিয়াহ এডুকেশন নেটওয়ার্ক",
+        en: "Department of Islamic Studies,\nTarbiyah Education Network",
+        bn: "ইসলামিক স্টাডিজ বিভাগ,\nতারবিয়াহ এডুকেশন নেটওয়ার্ক",
       }),
       image: Mohammadhidoy,
     },
@@ -193,8 +194,8 @@ const DiplomaDetails = () => {
       name: "Ustad Abu Noman",
       title: t({ en: "Coordinator", bn: "সমন্বয়ক" }),
       subtitle: t({
-        en: "Department of Quranic Studies, Tarbiyah Education Network",
-        bn: "কুরআনিক স্টাডিজ বিভাগ, তারবিয়াহ এডুকেশন নেটওয়ার্ক",
+        en: "Department of Quranic Studies,\nTarbiyah Education Network",
+        bn: "কুরআনিক স্টাডিজ বিভাগ,\nতারবিয়াহ এডুকেশন নেটওয়ার্ক",
       }),
       image: AbunomanImg,
     },
@@ -726,7 +727,7 @@ const DiplomaDetails = () => {
                 </div>
               )}
 
-              {/* ===== ABOUT COURSE (নতুন বাইলিঙ্গুয়াল কনটেন্ট) ===== */}
+              {/* ===== ABOUT COURSE ===== */}
               <div className="p-4 sm:p-6 md:p-8">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-1 h-8 bg-yellow-500 rounded-full"></div>
@@ -898,7 +899,7 @@ const DiplomaDetails = () => {
                 </ul>
               </div>
 
-              {/* ===== VISION (নতুন বাইলিঙ্গুয়াল কনটেন্ট) ===== */}
+              {/* ===== VISION ===== */}
               <div className="bg-gradient-to-br from-[#003d3d] to-[#004d4d] rounded-3xl p-4 sm:p-6 md:p-8">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-1 h-8 bg-yellow-500 rounded-full"></div>
@@ -2008,7 +2009,7 @@ const DiplomaDetails = () => {
                 </button>
               </div>
 
-              {/* Instructors */}
+              {/* Instructors (FACULTY) */}
               <div className="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100">
                 <h3 className="text-lg sm:text-xl font-bold text-[#002b2b] mb-4 border-b pb-2">
                   {t({ en: "Faculty", bn: "অনুষদ" })}
@@ -2017,22 +2018,22 @@ const DiplomaDetails = () => {
                   {instructors.map((instructor) => (
                     <div
                       key={instructor.id}
-                      className="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-none"
+                      className="flex items-start gap-3 p-2 rounded-xl hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-none"
                     >
                       <img
                         src={instructor.image}
                         alt={instructor.name}
                         className="w-12 h-12 rounded-full object-cover border border-yellow-500 flex-shrink-0"
                       />
-                      <div className="overflow-hidden">
-                        <h4 className="font-bold text-sm text-[#002b2b] truncate">
+                      <div className="flex-1 min-w-0 overflow-hidden">
+                        <h4 className="font-bold text-sm text-[#002b2b] break-words">
                           {instructor.name}
                         </h4>
-                        <p className="text-xs text-gray-600 truncate">
+                        <p className="text-xs text-gray-600 whitespace-pre-line break-words leading-snug">
                           {instructor.title}
                         </p>
                         {instructor.subtitle && (
-                          <p className="text-[11px] text-gray-500 truncate">
+                          <p className="text-[11px] text-gray-500 whitespace-pre-line break-words leading-snug">
                             {instructor.subtitle}
                           </p>
                         )}
