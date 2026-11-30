@@ -5351,7 +5351,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
   );
 };
 
-/* ============================================================
+/* ==========================================================
    ✅ Small reusable UI
 ============================================================ */
 const StatCard = ({ icon, label, value, color }) => {
