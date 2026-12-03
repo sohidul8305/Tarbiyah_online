@@ -160,7 +160,7 @@ const DiplomaDetails = () => {
       image: UbadullahImg,
     },
     {
-      id: 7,
+      id: 7 /*  */,
       name: "Ustad Zakaria Masud",
       title: t({
         en: "Writer, Islamic writer and thinker",

@@ -182,6 +182,7 @@ import Tarbiyah_online from "../Page/Tarbiyah_online/Tarbiyah_online";
 import Teacher_routine from "../Page/Teacher_routine/Teacher_routine";
 import Teacher_payment from "../Page/Teacher_payment/Teacher_payment";
 import TeacherDashboard from "../Page/Dashboard/TeacherDashboard";
+import ManagerLogin from "../Page/ManagerLogin/ManagerLogin";
 
 // Course_kids_tajweed_enrollbnagla.jsx;
 //
@@ -244,6 +245,10 @@ export const router = createBrowserRouter([
       {
         path: "/academicampus",
         element: <Academicampus></Academicampus>,
+      },
+      {
+        path: "/manager-login",
+        element: <ManagerLogin></ManagerLogin>,
       },
     ],
   },
