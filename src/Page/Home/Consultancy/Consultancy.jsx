@@ -4,6 +4,11 @@ import HossainImg from "../../../image/Hridoy-Ustaz-01.png";
 import MamunImg from "../../../image/Abdullahmanun.jpg";
 import Mujahudul from "../../../image/Mujahidustad.jpeg";
 
+const API = (import.meta.env.VITE_API_URL || "http://localhost:5010").replace(
+  /\/+$/,
+  "",
+);
+
 const Appointment = () => {
   const [formData, setFormData] = useState({
     firstName: "",
@@ -16,7 +21,9 @@ const Appointment = () => {
   });
 
   const [submitted, setSubmitted] = useState(false);
-  const [isSending, setIsSending] = useState(false); // লোডিং স্টেট
+  const [isSending, setIsSending] = useState(false);
+  const [bookingId, setBookingId] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
   const consultants = [
     {
@@ -54,78 +61,67 @@ const Appointment = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  // ========== WHATSAPP এ অটো পাঠানোর ফাংশন ==========
-  const sendToWhatsApp = () => {
-    // 🔴 এখানে আপনার WhatsApp নম্বর দিন (কান্ট্রি কোড সহ)
-    const whatsappNumber = "8801712345678";
-
-    // মেসেজ ফরম্যাট
-    const textMessage = `New Appointment Request:%0A
-Name: ${formData.firstName} ${formData.lastName}%0A
-Phone: ${formData.phone}%0A
-Email: ${formData.email}%0A
-Service: ${formData.service || "Not specified"}%0A
-Subject: ${formData.subject || "Not specified"}%0A
-Message: ${formData.message || "No message"}`;
-
-    const whatsappURL = `https://wa.me/${whatsappNumber}?text=${textMessage}`;
-
-    // নতুন ট্যাবে WhatsApp খোলা
-    window.open(whatsappURL, "_blank");
-  };
-
-  // ========== EMAIL এ অটো পাঠানোর ফাংশন ==========
-  const sendToEmail = () => {
-    // 🔴 এখানে আপনার ইমেইল দিন
-    const adminEmail = "your-email@gmail.com";
-
-    const emailSubject = encodeURIComponent(
-      `New Appointment Request: ${formData.subject || "General"}`,
-    );
-
-    const emailBody = encodeURIComponent(
-      `Name: ${formData.firstName} ${formData.lastName}
-Phone: ${formData.phone}
-Email: ${formData.email}
-Service: ${formData.service || "Not specified"}
-Subject: ${formData.subject || "Not specified"}
-Message: ${formData.message || "No message"}`,
-    );
-
-    const mailtoURL = `mailto:${adminEmail}?subject=${emailSubject}&body=${emailBody}`;
-
-    // ইমেইল ক্লায়েন্ট খোলা
-    window.location.href = mailtoURL;
-  };
-
-  // ========== ফর্ম সাবমিট হ্যান্ডলার ==========
+  /* ========== ফর্ম সাবমিট — Backend-এ save হবে ========== */
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg("");
 
-    // ভ্যালিডেশন
+    // Validation
     if (!formData.firstName || !formData.phone || !formData.email) {
-      alert("দয়া করে প্রথম নাম, ফোন নম্বর এবং ইমেইল পূরণ করুন।");
+      setErrorMsg("দয়া করে প্রথম নাম, ফোন নম্বর এবং ইমেইল পূরণ করুন।");
       return;
     }
 
-    // লোডিং শুরু
     setIsSending(true);
 
     try {
-      // ১. প্রথমে WhatsApp খুলুন
-      sendToWhatsApp();
+      const res = await fetch(`${API}/api/manager/appointments/public`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          phone: formData.phone,
+          email: formData.email,
+          service: formData.service,
+          subject: formData.subject,
+          message: formData.message,
+        }),
+      });
 
-      // ২. একটু দেরি করে ইমেইল খুলুন
-      setTimeout(() => {
-        sendToEmail();
-        setIsSending(false);
-        setSubmitted(true);
-      }, 1000);
-    } catch (error) {
-      console.error("Error sending message:", error);
-      alert("মেসেজ পাঠাতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।");
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to book appointment");
+      }
+
+      setBookingId(data.appointment?._id || "");
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Booking error:", err);
+      setErrorMsg(
+        err.message ||
+          "অ্যাপয়েন্টমেন্ট বুক করতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।",
+      );
+    } finally {
       setIsSending(false);
     }
+  };
+
+  /* ========== Form Reset ========== */
+  const resetForm = () => {
+    setSubmitted(false);
+    setBookingId("");
+    setErrorMsg("");
+    setFormData({
+      firstName: "",
+      lastName: "",
+      phone: "",
+      email: "",
+      service: "",
+      subject: "",
+      message: "",
+    });
   };
 
   return (
@@ -183,6 +179,13 @@ Message: ${formData.message || "No message"}`,
 
         {!submitted ? (
           <form onSubmit={handleFormSubmit} className="space-y-4">
+            {/* Error message */}
+            {errorMsg && (
+              <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                {errorMsg}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <input
                 type="text"
@@ -202,6 +205,7 @@ Message: ${formData.message || "No message"}`,
                 className="border p-2 rounded w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
+
             <input
               type="tel"
               name="phone"
@@ -211,6 +215,7 @@ Message: ${formData.message || "No message"}`,
               className="border p-2 rounded w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />
+
             <input
               type="email"
               name="email"
@@ -220,6 +225,7 @@ Message: ${formData.message || "No message"}`,
               className="border p-2 rounded w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />
+
             <select
               name="service"
               value={formData.service}
@@ -233,6 +239,7 @@ Message: ${formData.message || "No message"}`,
                 </option>
               ))}
             </select>
+
             <input
               type="text"
               name="subject"
@@ -241,6 +248,7 @@ Message: ${formData.message || "No message"}`,
               placeholder="SUBJECT"
               className="border p-2 rounded w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+
             <textarea
               name="message"
               value={formData.message}
@@ -248,6 +256,7 @@ Message: ${formData.message || "No message"}`,
               placeholder="YOUR MESSAGE"
               className="border p-2 rounded w-full h-24 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+
             <button
               type="submit"
               disabled={isSending}
@@ -282,12 +291,12 @@ Message: ${formData.message || "No message"}`,
                   Sending...
                 </>
               ) : (
-                "Proceed to Send"
+                "Book Appointment"
               )}
             </button>
           </form>
         ) : (
-          /* সফলভাবে সাবমিট হওয়ার পর কনফার্মেশন মেসেজ */
+          /* Success confirmation */
           <div className="text-center space-y-6 py-8">
             <div className="flex justify-center">
               <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
@@ -310,13 +319,18 @@ Message: ${formData.message || "No message"}`,
 
             <div>
               <h3 className="text-2xl font-bold text-green-600">
-                Appointment Request Sent Successfully! ✅
+                Appointment Booked Successfully! ✅
               </h3>
               <p className="text-gray-600 mt-2">
-                আপনার অ্যাপয়েন্টমেন্ট রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে।
+                আপনার অ্যাপয়েন্টমেন্ট সফলভাবে বুক হয়েছে।
                 <br />
                 আমাদের টিম শীঘ্রই আপনার সাথে যোগাযোগ করবে ইনশাআল্লাহ।
               </p>
+              {bookingId && (
+                <p className="text-xs text-gray-400 mt-2">
+                  Booking ID: <b>{bookingId}</b>
+                </p>
+              )}
             </div>
 
             <div className="bg-gray-50 p-4 rounded-lg text-left max-w-md mx-auto">
@@ -347,18 +361,7 @@ Message: ${formData.message || "No message"}`,
 
             <div>
               <button
-                onClick={() => {
-                  setSubmitted(false);
-                  setFormData({
-                    firstName: "",
-                    lastName: "",
-                    phone: "",
-                    email: "",
-                    service: "",
-                    subject: "",
-                    message: "",
-                  });
-                }}
+                onClick={resetForm}
                 className="bg-blue-900 hover:bg-blue-800 text-white px-6 py-2 rounded-lg font-semibold transition"
               >
                 Book Another Appointment

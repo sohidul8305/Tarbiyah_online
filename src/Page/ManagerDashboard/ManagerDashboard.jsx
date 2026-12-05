@@ -156,6 +156,7 @@ const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Freelance"];
 
 const MENU = [
   { key: "overview", label: "Overview" },
+  { key: "appointments", label: "📅 Appointments" },
   { key: "staff", label: "Staff Directory" },
   { key: "payroll", label: "Payroll" },
   { key: "history", label: "Payment History" },
@@ -1140,6 +1141,7 @@ const ManagerDashboard = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [month, setMonth] = useState(currentMonth());
   const [staff, setStaff] = useState([]);
+  const [appointments, setAppointments] = useState([]); // ✅ NEW
   const [payroll, setPayroll] = useState({});
   const [profiles, setProfiles] = useState({ manager: null, chairman: null });
   const [settings, setSettings] = useState({
@@ -1181,13 +1183,20 @@ const ManagerDashboard = () => {
       setLoading(true);
       setError("");
       try {
-        const [p, s, pay, hist, rep] = await Promise.all([
+        const [p, s, pay, hist, rep, apts] = await Promise.all([
           api("/profile"),
           api("/staff"),
           api(`/payroll?month=${m}`),
           api("/history"),
           api(`/reports?year=${m.slice(0, 4)}`),
+          api("/appointments"), // ✅ NEW
         ]);
+        setProfiles(p);
+        setStaff(s.items || []);
+        setPayroll(pay.payroll || {});
+        setHistory(hist.items || []);
+        setReports(rep.months || []);
+        setAppointments(apts.items || []); // ✅ NEW
         setProfiles(p);
         setStaff(s.items || []);
         setPayroll(pay.payroll || {});
@@ -1366,6 +1375,7 @@ const ManagerDashboard = () => {
   const monthPaid = monthPay
     .filter((p) => p.status === "paid")
     .reduce((a, p) => a + payrollCalc(p).net, 0);
+  const pendingAppointments = appointments.length; // ✅ NEW
   const current = MENU.find((m) => m.key === tab);
 
   return (
@@ -1539,7 +1549,129 @@ const ManagerDashboard = () => {
               </div>
             </>
           )}
+          {/* ✅ APPOINTMENTS */}
+          {tab === "appointments" && (
+            <div className="space-y-5">
+              <div className="flex justify-between items-center flex-wrap gap-3">
+                <p className="text-sm text-gray-600">
+                  {appointments.length} appointment(s) total
+                </p>
+              </div>
 
+              {appointments.length === 0 ? (
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
+                  No appointments booked yet.
+                  <br />
+                  <span className="text-xs">
+                    Appointment page থেকে কেউ form fill করলে এখানে দেখা যাবে।
+                  </span>
+                </div>
+              ) : (
+                <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 text-gray-600 text-left">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Booked at</th>
+                        <th className="px-4 py-3 font-semibold">Client</th>
+                        <th className="px-4 py-3 font-semibold">Contact</th>
+                        <th className="px-4 py-3 font-semibold">Service</th>
+                        <th className="px-4 py-3 font-semibold">Message</th>
+                        <th className="px-4 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {appointments.map((a) => (
+                        <tr key={a._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">
+                            <div className="font-medium">
+                              {new Date(a.createdAt).toLocaleDateString(
+                                "en-GB",
+                                {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                },
+                              )}
+                            </div>
+                            <div className="text-gray-400">
+                              {new Date(a.createdAt).toLocaleTimeString(
+                                "en-GB",
+                                {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                },
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <p className="font-semibold text-gray-900">
+                              {a.firstName} {a.lastName}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {a.subject || "No subject"}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 text-xs">
+                            <a
+                              href={`tel:${a.phone}`}
+                              className="block text-[#004d5a] font-medium hover:underline"
+                            >
+                              {a.phone}
+                            </a>
+                            <a
+                              href={`mailto:${a.email}`}
+                              className="block text-gray-500 hover:underline truncate max-w-[180px]"
+                            >
+                              {a.email}
+                            </a>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600">
+                            {a.service || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-gray-600 max-w-xs">
+                            {a.message ? (
+                              <details>
+                                <summary className="cursor-pointer text-[#004d5a] font-semibold">
+                                  View
+                                </summary>
+                                <p className="mt-2 whitespace-pre-wrap text-gray-700">
+                                  {a.message}
+                                </p>
+                              </details>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm("Delete this appointment?"))
+                                  return;
+                                try {
+                                  await api(`/appointments/${a._id}`, {
+                                    method: "DELETE",
+                                  });
+                                  setAppointments((prev) =>
+                                    prev.filter((x) => x._id !== a._id),
+                                  );
+                                  flash("Appointment deleted.");
+                                } catch (err) {
+                                  handleErr(err);
+                                }
+                              }}
+                              className="text-red-600 font-semibold hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
           {tab === "staff" && (
             <div className="space-y-5">
               <div className="flex justify-between items-center">
