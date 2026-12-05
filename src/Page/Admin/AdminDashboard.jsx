@@ -1,2846 +1,889 @@
-// src/Page/Admin/AdminDashboard.jsx
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../../Provider/AuthProvider";
-import Swal from "sweetalert2";
-import {
-  FaUser,
-  FaUsers,
-  FaChalkboardTeacher,
-  FaMoneyBillWave,
-  FaSignOutAlt,
-  FaBell,
-  FaCalendarAlt,
-  FaBook,
-  FaFileAlt,
-  FaChartLine,
-  FaUserGraduate,
-  FaUserPlus,
-  FaClipboardList,
-  FaCalendarCheck,
-  FaFileInvoice,
-  FaCertificate,
-  FaDatabase,
-  FaListAlt,
-  FaEye,
-  FaEdit,
-  FaTrash,
-  FaPlusCircle,
-  FaCheckCircle,
-  FaArrowRight,
-  FaHome,
-  FaLayerGroup,
-  FaBookOpen,
-  FaRoute,
-  FaCalendarPlus,
-  FaUserTimes,
-} from "react-icons/fa";
-import { MdDashboard } from "react-icons/md";
-import { FiMenu, FiX } from "react-icons/fi";
-import Admin_notification from "../Admin-notification/Admin_notification";
+import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 
-const AdminDashboard = () => {
-  const { user, logOut } = useAuth();
-  const navigate = useNavigate();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeMenu, setActiveMenu] = useState("dashboard");
-  const [activeSubMenu, setActiveSubMenu] = useState(null);
-  const [adminInfo, setAdminInfo] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    designation: "",
-    department: "",
-    joinDate: "",
+// VITE_API_URL না থাকলে লোকাল ব্যাকএন্ডে (পোর্ট 5000) রিকোয়েস্ট যাবে
+const API = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(
+  /\/+$/,
+  "",
+);
+
+// ---------- টোকেন (ManagerLogin.jsx এর সাথে একই key) ----------
+const TOKEN_KEY = "manager_token";
+const getManagerToken = () =>
+  localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+const clearManagerToken = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+};
+
+const MENU = [
+  { key: "overview", label: "Overview" },
+  { key: "manager", label: "Manager Profile" },
+  { key: "chairman", label: "Chairman Profile" },
+  { key: "teacher", label: "Teacher Salary" },
+  { key: "employee", label: "Employee Salary" },
+];
+
+const taka = (n) => `৳ ${Number(n || 0).toLocaleString("en-BD")}`;
+const net = (s) =>
+  Number(s.amount || 0) + Number(s.bonus || 0) - Number(s.deduction || 0);
+const currentMonth = () => new Date().toISOString().slice(0, 7);
+
+// ---------- API helper (টোকেনসহ) ----------
+async function api(path, options = {}) {
+  const res = await fetch(`${API}/api/manager${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${getManagerToken()}`,
+      ...(options.headers || {}),
+    },
   });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    const err = new Error("Session expired");
+    err.code = 401;
+    throw err;
+  }
+  if (!res.ok) throw new Error(data.message || "Request failed");
+  return data;
+}
 
-  // ✅ Department state
-  const [adminDepartment, setAdminDepartment] = useState("");
+// ---------- ছোট UI অংশ ----------
+const Stat = ({ label, value, tone = "text-[#004d5a]" }) => (
+  <div className="bg-white rounded-xl border border-gray-200 p-4">
+    <p className="text-sm text-gray-500">{label}</p>
+    <p className={`mt-1 text-xl sm:text-2xl font-bold ${tone}`}>{value}</p>
+  </div>
+);
 
-  // ✅ Department-specific default stats
-  const DEPARTMENT_STATS = {
-    Elders: {
-      totalDepartments: 1,
-      todayClasses: 3,
-      totalStudents: 45,
-      newAdmissions: 5,
-      totalTeachers: 6,
-      notifications: 3,
-    },
-    "Quran Studies": {
-      totalDepartments: 1,
-      todayClasses: 4,
-      totalStudents: 62,
-      newAdmissions: 8,
-      totalTeachers: 9,
-      notifications: 5,
-    },
-    Alimiya: {
-      totalDepartments: 1,
-      todayClasses: 5,
-      totalStudents: 35,
-      newAdmissions: 6,
-      totalTeachers: 7,
-      notifications: 4,
-    },
-    Diploma: {
-      totalDepartments: 1,
-      todayClasses: 2,
-      totalStudents: 14,
-      newAdmissions: 2,
-      totalTeachers: 3,
-      notifications: 2,
-    },
-  };
+const Avatar = ({ name, photo, size = "w-24 h-24" }) =>
+  photo ? (
+    <img
+      src={photo}
+      alt={name}
+      className={`${size} rounded-full object-cover`}
+    />
+  ) : (
+    <div
+      className={`${size} rounded-full bg-[#004d5a] text-white flex items-center justify-center text-3xl font-bold`}
+    >
+      {(name || "?").trim().charAt(0).toUpperCase()}
+    </div>
+  );
 
-  // Admin Dashboard Stats
-  const [stats, setStats] = useState({
-    totalDepartments: 1,
-    todayClasses: 0,
-    totalStudents: 0,
-    newAdmissions: 0,
-    totalTeachers: 0,
-    totalIncome: 0,
-    pendingFees: 0,
-    notifications: 0,
-  });
+const ProfileCard = ({ title, person }) => {
+  if (!person)
+    return (
+      <p className="text-gray-500">
+        No {title.toLowerCase()} information found.
+      </p>
+    );
 
-  // Students Data
-  const [students, setStudents] = useState([
-    {
-      id: 1,
-      name: "Ahmed Hasan",
-      class: "Class 8",
-      roll: "01",
-      status: "Active",
-      admissionDate: "2026-01-15",
-      parentContact: "+880 1712 345678",
-    },
-    {
-      id: 2,
-      name: "Fatima Begum",
-      class: "Class 9",
-      roll: "02",
-      status: "Active",
-      admissionDate: "2026-02-01",
-      parentContact: "+880 1723 456789",
-    },
-    {
-      id: 3,
-      name: "Mohammad Ali",
-      class: "Class 10",
-      roll: "05",
-      status: "Pending",
-      admissionDate: "2026-07-20",
-      parentContact: "+880 1734 567890",
-    },
-    {
-      id: 4,
-      name: "Aisha Rahman",
-      class: "Class 7",
-      roll: "06",
-      status: "Active",
-      admissionDate: "2026-03-01",
-      parentContact: "+880 1745 678901",
-    },
-  ]);
-
-  // Teachers Data
-  const [teachers, setTeachers] = useState([
-    {
-      id: 1,
-      name: "Ustadh Ahmad",
-      subject: "Tajweed",
-      class: "Class 8",
-      status: "Active",
-      joinDate: "2024-01-15",
-      attendance: 92,
-    },
-    {
-      id: 2,
-      name: "Ustadh Muhammad",
-      subject: "Tafsir",
-      class: "Class 9",
-      status: "Active",
-      joinDate: "2024-02-01",
-      attendance: 85,
-    },
-    {
-      id: 3,
-      name: "Ustadh Abdullah",
-      subject: "Hadith",
-      class: "Class 10",
-      status: "Active",
-      joinDate: "2024-03-10",
-      attendance: 78,
-    },
-  ]);
-
-  // Notifications
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      message: "New student admission request from Ahmed Hasan",
-      time: "2 hours ago",
-      read: false,
-    },
-    {
-      id: 2,
-      message: "Monthly fee pending for Class 8 students",
-      time: "5 hours ago",
-      read: false,
-    },
-    {
-      id: 3,
-      message: "Teacher attendance report generated",
-      time: "1 day ago",
-      read: true,
-    },
-  ]);
-
-  // ✅ Admin info + Department একসাথে load
-  useEffect(() => {
-    const savedAdmin = localStorage.getItem("adminInfo");
-    const savedDept = localStorage.getItem("adminDepartment");
-
-    if (savedAdmin) {
-      try {
-        const parsed = JSON.parse(savedAdmin);
-        setAdminInfo(parsed);
-        setAdminDepartment(parsed.department || savedDept || "");
-      } catch (e) {
-        console.error("adminInfo parse error:", e);
-      }
-    } else {
-      setAdminInfo({
-        name: user?.displayName || "Admin",
-        email: user?.email || "admin@tarabiyah.com",
-        phone: "01700000000",
-        designation: "Administrator",
-        department: savedDept || "Administration",
-        joinDate: "January 2024",
-      });
-      setAdminDepartment(savedDept || "");
-    }
-  }, [user]);
-
-  // ✅ Department-specific stats apply
-  useEffect(() => {
-    if (!adminDepartment) return;
-
-    const savedStats = localStorage.getItem(`adminStats_${adminDepartment}`);
-    if (savedStats) {
-      try {
-        setStats((prev) => ({ ...prev, ...JSON.parse(savedStats) }));
-        return;
-      } catch {}
-    }
-
-    if (DEPARTMENT_STATS[adminDepartment]) {
-      setStats((prev) => ({ ...prev, ...DEPARTMENT_STATS[adminDepartment] }));
-    }
-    // eslint-disable-next-line
-  }, [adminDepartment]);
-
-  const handleLogout = async () => {
-    try {
-      await logOut();
-      localStorage.removeItem("isAdminLoggedIn");
-      localStorage.removeItem("adminInfo");
-      localStorage.removeItem("adminEmail");
-      localStorage.removeItem("adminStats");
-      localStorage.removeItem("adminDepartment");
-
-      await Swal.fire({
-        icon: "success",
-        title: "Logged Out Successfully",
-        timer: 1200,
-        showConfirmButton: false,
-      });
-      navigate("/admin-login");
-    } catch (err) {
-      console.error("Logout error:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Logout Failed",
-        text: "Please try again",
-      });
-    }
-  };
-
-  const toggleSidebar = () => {
-    setIsSidebarOpen(!isSidebarOpen);
-  };
-
-  const toggleSubMenu = (menu) => {
-    if (activeSubMenu === menu) {
-      setActiveSubMenu(null);
-    } else {
-      setActiveSubMenu(menu);
-    }
-  };
-
-  // Sidebar Menu Items
-  const menuItems = [
-    {
-      id: "profile",
-      path: "/admin-profile",
-      icon: <FaUser className="text-xl" />,
-      label: "Profile",
-    },
-    {
-      id: "dashboard",
-      path: "/admin-dashboard",
-      icon: <MdDashboard className="text-xl" />,
-      label: "Dashboard",
-      subItems: [
-        {
-          id: "department",
-          path: "/admin-dashboard/department",
-          label: "Department",
-        },
-
-        {
-          id: "new-admission",
-          path: "/admin-dashboard/new-admission",
-          label: "New Admission",
-        },
-        {
-          id: "notification",
-          path: "/admin-dashboard/notification",
-          label: "Notification",
-        },
-      ],
-    },
-    {
-      id: "student-management",
-      path: "/admin-students",
-      icon: <FaUsers className="text-xl" />,
-      label: "Student Management",
-      subItems: [
-        {
-          id: "batch-manual",
-          path: "/admin-students/batch",
-          label: "Batch Create and  Maintain",
-        },
-        {
-          id: "student-profile",
-          path: "/admin-students/profile",
-          label: "Student Profile",
-        },
-      ],
-    },
-    {
-      id: "teacher-management",
-      path: "/admin-teachers",
-      icon: <FaChalkboardTeacher className="text-xl" />,
-      label: "Teacher Management",
-      subItems: [
-        {
-          id: "teacher-assign",
-          path: "/admin-teachers/assign",
-          label: "Teacher Assign",
-        },
-        {
-          id: "class-schedule",
-          path: "/admin-teachers/schedule",
-          label: "Class Schedule",
-        },
-        {
-          id: "teacher-attendance",
-          path: "/admin-teachers/attendance",
-          label: "Teacher Attendance",
-        },
-      ],
-    },
-    {
-      id: "finance",
-      path: "/admin-finance",
-      icon: <FaMoneyBillWave className="text-xl" />,
-      label: "Finance",
-      subItems: [
-        {
-          id: "admin-on-fee",
-          path: "/admin-finance/admin-fee",
-          label: "Admin on Fee",
-        },
-        {
-          id: "monthly-fee",
-          path: "/admin-finance/monthly-fee",
-          label: "Monthly Fee",
-        },
-        { id: "invoice", path: "/admin-finance/invoice", label: "Invoice" },
-        { id: "report", path: "/admin-finance/report", label: "Report" },
-      ],
-    },
-    {
-      id: "report-analytics",
-      path: "/admin-reports",
-      icon: <FaChartLine className="text-xl" />,
-      label: "Report & Analytics",
-      subItems: [
-        {
-          id: "admission-report",
-          path: "/admin-reports/admission",
-          label: "Admission Report",
-        },
-        {
-          id: "attendance-report",
-          path: "/admin-reports/attendance",
-          label: "Attendance Report",
-        },
-        { id: "income", path: "/admin-reports/income", label: "Income" },
-      ],
-    },
-    {
-      id: "crm-management",
-      path: "/admin-crm",
-      icon: <FaDatabase className="text-xl" />,
-      label: "CRM Management",
-      subItems: [
-        {
-          id: "data-entry",
-          path: "/admin-crm/data-entry",
-          label: "Data Entry",
-        },
-      ],
-    },
-  ];
-
-  // Render Dashboard Content
-  const renderContent = () => {
-    switch (activeMenu) {
-      case "dashboard":
-        return (
-          <DashboardContent
-            stats={stats}
-            notifications={notifications}
-            department={adminDepartment}
-          />
-        );
-      case "notification":
-        return <Admin_notification department={adminDepartment} />;
-      case "student-management":
-        return <StudentManagementContent department={adminDepartment} />;
-      case "teacher-management":
-        return (
-          <TeacherManagementContent
-            teachers={teachers}
-            department={adminDepartment}
-          />
-        );
-      case "batch-course":
-        return <BatchCourseContent department={adminDepartment} />;
-      case "absence-student":
-        return <AbsenceStudentContent department={adminDepartment} />;
-      case "finance":
-        return <FinanceContent department={adminDepartment} />;
-      case "exam":
-        return <ExamContent department={adminDepartment} />;
-      case "report-analytics":
-        return <ReportAnalyticsContent department={adminDepartment} />;
-      case "crm-management":
-        return <CRMContent department={adminDepartment} />;
-      case "salary":
-        return <SalaryContent department={adminDepartment} />;
-      default:
-        return (
-          <DashboardContent
-            stats={stats}
-            notifications={notifications}
-            department={adminDepartment}
-          />
-        );
-    }
-  };
+  const rows = [
+    ["Email", person.email],
+    ["Phone", person.phone],
+    ["Designation", person.designation],
+    ["Address", person.address],
+    [
+      "Joined",
+      person.joinedAt && new Date(person.joinedAt).toLocaleDateString(),
+    ],
+  ].filter(([, v]) => v);
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
-      <div className="flex flex-1 overflow-hidden relative">
-        {/* Mobile Header */}
-        <div className="md:hidden bg-white border-b border-gray-200 p-3 flex justify-between items-center w-full absolute top-0 left-0 z-40">
-          <h1 className="text-sm font-bold text-gray-800">Admin Dashboard</h1>
-          <button
-            onClick={toggleSidebar}
-            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-          >
-            {isSidebarOpen ? <FiX size={24} /> : <FiMenu size={24} />}
-          </button>
+    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden max-w-3xl">
+      <div className="bg-[#004d5a] h-20 sm:h-24" />
+      <div className="px-4 sm:px-8 pb-8">
+        <div className="-mt-12 flex flex-col sm:flex-row sm:items-end gap-4">
+          <div className="ring-4 ring-white rounded-full w-fit">
+            <Avatar name={person.name} photo={person.photo} />
+          </div>
+          <div className="sm:pb-2">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+              {person.name}
+            </h2>
+            <p className="text-[#006b7a] font-medium">{title}</p>
+          </div>
         </div>
 
-        {/* Sidebar */}
-        <aside
-          className={`
-            fixed md:relative z-50
-            w-72 md:w-64 
-            bg-white border-r border-gray-200 
-            shadow-lg md:shadow-sm
-            transition-all duration-300 ease-in-out
-            h-full
-            overflow-hidden
-            flex-shrink-0
-            ${isSidebarOpen ? "left-0" : "-left-72 md:left-0"}
-          `}
-        >
-          <div className="p-4 bg-gradient-to-r from-[#004d4d] to-[#006666] text-white">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                <span className="text-xl font-bold">
-                  {adminInfo.name?.charAt(0) || "A"}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm truncate">{adminInfo.name}</p>
-                <p className="text-xs opacity-80 truncate">
-                  {adminInfo.designation}
-                </p>
-                {adminDepartment && (
-                  <p className="text-[10px] opacity-90 truncate mt-0.5 bg-white/20 px-1.5 py-0.5 rounded-full inline-block">
-                    🏛️ {adminDepartment}
-                  </p>
-                )}
-              </div>
+        <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+          {rows.map(([k, v]) => (
+            <div key={k} className="border-b border-gray-100 pb-3 min-w-0">
+              <dt className="text-sm text-gray-500">{k}</dt>
+              <dd className="font-medium text-gray-900 break-words">{v}</dd>
             </div>
+          ))}
+        </dl>
+
+        {person.message && (
+          <p className="mt-6 text-gray-600 leading-relaxed">{person.message}</p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ---------- প্রোফাইল ফর্ম (Create / Update) ----------
+const EMPTY_PROFILE = {
+  name: "",
+  email: "",
+  phone: "",
+  designation: "",
+  address: "",
+  photo: "",
+  message: "",
+  joinedAt: "",
+};
+
+const inputCls =
+  "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#006b7a]";
+
+const ProfileForm = ({ title, initial, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_PROFILE,
+    ...(initial || {}),
+    joinedAt: initial?.joinedAt ? String(initial.joinedAt).slice(0, 10) : "",
+  }));
+  const [formError, setFormError] = useState("");
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const handlePhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setFormError("Photo must be smaller than 1 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setForm((f) => ({ ...f, photo: reader.result }));
+    reader.readAsDataURL(file);
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    setFormError("");
+    if (!form.name.trim()) {
+      setFormError("Name is required.");
+      return;
+    }
+    const payload = { ...form };
+    delete payload._id;
+    delete payload.role;
+    delete payload.createdAt;
+    delete payload.updatedAt;
+    onSave(payload);
+  };
+
+  const fields = [
+    ["name", "Full name *", "text"],
+    ["email", "Email", "email"],
+    ["phone", "Phone", "tel"],
+    ["designation", "Designation", "text"],
+    ["joinedAt", "Joined date", "date"],
+    ["address", "Address", "text"],
+  ];
+
+  return (
+    <form
+      onSubmit={submit}
+      className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 max-w-3xl space-y-5"
+    >
+      <h2 className="text-lg font-bold text-[#004d5a]">
+        {initial ? `Edit ${title} profile` : `Create ${title} profile`}
+      </h2>
+
+      {formError && (
+        <div
+          role="alert"
+          className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg"
+        >
+          {formError}
+        </div>
+      )}
+
+      <div className="flex items-center gap-4">
+        <Avatar name={form.name} photo={form.photo} size="w-20 h-20" />
+        <div className="space-y-1">
+          <label className="inline-block cursor-pointer text-sm font-semibold text-[#004d5a] hover:underline">
+            Upload photo
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhoto}
+              className="hidden"
+            />
+          </label>
+          {form.photo && (
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, photo: "" }))}
+              className="block text-xs text-red-600 hover:underline"
+            >
+              Remove photo
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {fields.map(([k, label, type]) => (
+          <div key={k}>
+            <label
+              htmlFor={`pf-${k}`}
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              {label}
+            </label>
+            <input
+              id={`pf-${k}`}
+              type={type}
+              value={form[k] || ""}
+              onChange={set(k)}
+              className={inputCls}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <label
+          htmlFor="pf-message"
+          className="block text-sm font-medium text-gray-700 mb-1"
+        >
+          Message / Bio
+        </label>
+        <textarea
+          id="pf-message"
+          rows={4}
+          value={form.message || ""}
+          onChange={set("message")}
+          className={inputCls}
+        />
+      </div>
+
+      <div className="flex gap-3">
+        <button
+          type="submit"
+          disabled={saving}
+          className="bg-[#004d5a] text-white font-semibold px-5 py-2 rounded-lg hover:bg-[#003842] disabled:opacity-60"
+        >
+          {saving ? "Saving..." : initial ? "Update profile" : "Create profile"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="px-5 py-2 rounded-lg border border-gray-300 font-semibold text-gray-700 hover:bg-gray-50"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ---------- প্রোফাইল সেকশন (দেখা / তৈরি / এডিট / ডিলিট) ----------
+const ProfileSection = ({ role, title, person, onSave, onDelete, saving }) => {
+  const [mode, setMode] = useState("view"); // view | form
+
+  if (mode === "form") {
+    return (
+      <ProfileForm
+        title={title}
+        initial={person}
+        saving={saving}
+        onCancel={() => setMode("view")}
+        onSave={async (data) => {
+          const ok = await onSave(role, data, !!person);
+          if (ok) setMode("view");
+        }}
+      />
+    );
+  }
+
+  if (!person) {
+    return (
+      <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center max-w-3xl">
+        <p className="text-gray-500">No {title.toLowerCase()} profile yet.</p>
+        <button
+          onClick={() => setMode("form")}
+          className="mt-4 bg-[#004d5a] text-white font-semibold px-5 py-2 rounded-lg hover:bg-[#003842]"
+        >
+          + Create {title} profile
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <ProfileCard title={title} person={person} />
+      <div className="flex gap-3">
+        <button
+          onClick={() => setMode("form")}
+          className="bg-[#004d5a] text-white font-semibold px-5 py-2 rounded-lg hover:bg-[#003842]"
+        >
+          Edit profile
+        </button>
+        <button
+          onClick={() => onDelete(role, title)}
+          disabled={saving}
+          className="px-5 py-2 rounded-lg border border-red-300 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-60"
+        >
+          {saving ? "Deleting..." : "Delete profile"}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const StatusBadge = ({ status }) => (
+  <span
+    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+      status === "paid"
+        ? "bg-green-100 text-green-800"
+        : "bg-amber-100 text-amber-800"
+    }`}
+  >
+    {status === "paid" ? "Paid" : "Due"}
+  </span>
+);
+
+// ---------- স্যালারি সেকশন (Teacher / Employee) ----------
+const SalarySection = ({ title, rows, month, setMonth, onPay, payingId }) => {
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
+
+  const list = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          (filter === "all" || r.status === filter) &&
+          `${r.name} ${r.designation || ""}`
+            .toLowerCase()
+            .includes(q.toLowerCase()),
+      ),
+    [rows, q, filter],
+  );
+
+  const total = rows.reduce((a, r) => a + net(r), 0);
+  const paid = rows
+    .filter((r) => r.status === "paid")
+    .reduce((a, r) => a + net(r), 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Stat label={`Total ${title}`} value={taka(total)} />
+        <Stat label="Paid" value={taka(paid)} tone="text-green-700" />
+        <Stat label="Due" value={taka(total - paid)} tone="text-amber-700" />
+      </div>
+
+      <div className="flex flex-col md:flex-row gap-3">
+        <input
+          type="month"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          aria-label="Month"
+          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
+        />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by name or designation"
+          className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
+        />
+        <select
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          aria-label="Status filter"
+          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
+        >
+          <option value="all">All status</option>
+          <option value="paid">Paid</option>
+          <option value="due">Due</option>
+        </select>
+      </div>
+
+      {list.length === 0 ? (
+        <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
+          No salary records for this month.
+        </div>
+      ) : (
+        <>
+          {/* Desktop table */}
+          <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-gray-600 text-left">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Name</th>
+                  <th className="px-4 py-3 font-semibold">Designation</th>
+                  <th className="px-4 py-3 font-semibold text-right">Salary</th>
+                  <th className="px-4 py-3 font-semibold text-right">Bonus</th>
+                  <th className="px-4 py-3 font-semibold text-right">
+                    Deduction
+                  </th>
+                  <th className="px-4 py-3 font-semibold text-right">Net</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {list.map((r) => (
+                  <tr key={r._id}>
+                    <td className="px-4 py-3 font-medium text-gray-900">
+                      {r.name}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {r.designation || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-right">{taka(r.amount)}</td>
+                    <td className="px-4 py-3 text-right">{taka(r.bonus)}</td>
+                    <td className="px-4 py-3 text-right">
+                      {taka(r.deduction)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold">
+                      {taka(net(r))}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={r.status} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {r.status !== "paid" && (
+                        <button
+                          onClick={() => onPay(r._id)}
+                          disabled={payingId === r._id}
+                          className="text-[#004d5a] font-semibold hover:underline disabled:opacity-50"
+                        >
+                          {payingId === r._id ? "Saving..." : "Mark as paid"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          <nav className="p-3 space-y-1 overflow-hidden h-[calc(100vh-200px)]">
-            {menuItems.map((item) => (
-              <div key={item.id}>
-                {item.subItems ? (
-                  <>
+          {/* Mobile cards */}
+          <div className="md:hidden space-y-3">
+            {list.map((r) => (
+              <div
+                key={r._id}
+                className="bg-white rounded-xl border border-gray-200 p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">
+                      {r.name}
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      {r.designation || "-"}
+                    </p>
+                  </div>
+                  <StatusBadge status={r.status} />
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <dt className="text-gray-500">Salary</dt>
+                    <dd>{taka(r.amount)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Bonus</dt>
+                    <dd>{taka(r.bonus)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Deduction</dt>
+                    <dd>{taka(r.deduction)}</dd>
+                  </div>
+                </dl>
+                <div className="mt-3 flex items-center justify-between">
+                  <p className="font-bold text-[#004d5a]">Net {taka(net(r))}</p>
+                  {r.status !== "paid" && (
                     <button
-                      onClick={() => {
-                        setActiveMenu(item.id);
-                        toggleSubMenu(item.id);
-                        setIsSidebarOpen(false);
-                      }}
-                      className={`
-                        w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg transition-all text-sm
-                        ${
-                          activeMenu === item.id
-                            ? "bg-teal-50 text-[#004d4d] font-bold shadow-sm"
-                            : "text-gray-700 hover:bg-gray-50 hover:text-[#004d4d]"
-                        }
-                      `}
+                      onClick={() => onPay(r._id)}
+                      disabled={payingId === r._id}
+                      className="bg-[#004d5a] text-white text-sm font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="text-gray-600">{item.icon}</span>
-                        <span>{item.label}</span>
-                      </div>
-                      <span
-                        className={`transition-transform ${activeSubMenu === item.id ? "rotate-180" : ""}`}
-                      >
-                        <FaArrowRight size={12} />
-                      </span>
+                      {payingId === r._id ? "Saving..." : "Mark as paid"}
                     </button>
-                    {activeSubMenu === item.id && (
-                      <div className="ml-6 space-y-1 mt-1">
-                        {item.subItems.map((sub) => (
-                          <Link
-                            key={sub.id}
-                            to={sub.path}
-                            onClick={() => {
-                              setActiveSubMenu(item.id);
-                              setIsSidebarOpen(false);
-                            }}
-                            className="block w-full text-left px-3 py-1.5 rounded-lg text-xs text-gray-600 hover:bg-gray-50 hover:text-[#004d4d] transition-all"
-                          >
-                            {sub.label}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <Link
-                    to={item.path}
-                    onClick={() => {
-                      setActiveMenu(item.id);
-                      setIsSidebarOpen(false);
-                    }}
-                  >
-                    <button
-                      className={`
-                        w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all text-sm
-                        ${
-                          activeMenu === item.id
-                            ? "bg-teal-50 text-[#004d4d] font-bold shadow-sm"
-                            : "text-gray-700 hover:bg-gray-50 hover:text-[#004d4d]"
-                        }
-                      `}
-                    >
-                      <span className="text-gray-600">{item.icon}</span>
-                      <span>{item.label}</span>
-                    </button>
-                  </Link>
-                )}
+                  )}
+                </div>
               </div>
             ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
+// ---------- মূল ড্যাশবোর্ড ----------
+const ManagerDashboard = () => {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [profiles, setProfiles] = useState({ manager: null, chairman: null });
+  const [month, setMonth] = useState(currentMonth());
+  const [teachers, setTeachers] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [payingId, setPayingId] = useState(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  // লগআউট → হোম পেজ
+  const logout = useCallback(() => {
+    clearManagerToken();
+    navigate("/", { replace: true });
+  }, [navigate]);
+
+  // সেশন শেষ (401) → আবার লগইন পেজ
+  const handleError = useCallback(
+    (err) => {
+      if (err.code === 401) {
+        clearManagerToken();
+        navigate("/manager-login", { replace: true });
+      } else {
+        setError(err.message);
+      }
+    },
+    [navigate],
+  );
+
+  const flash = (msg) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(""), 3000);
+  };
+
+  // প্রোফাইল (একবার)
+  useEffect(() => {
+    api("/profile")
+      .then((d) =>
+        setProfiles({
+          manager: d.manager || null,
+          chairman: d.chairman || null,
+        }),
+      )
+      .catch(handleError);
+  }, [handleError]);
+
+  // প্রোফাইল Create / Update
+  const saveProfile = async (role, data, exists) => {
+    setSavingProfile(true);
+    setError("");
+    try {
+      const { profile } = await api(`/profile/${role}`, {
+        method: exists ? "PUT" : "POST",
+        body: JSON.stringify(data),
+      });
+      setProfiles((p) => ({ ...p, [role]: profile }));
+      flash(exists ? "Profile updated." : "Profile created.");
+      return true;
+    } catch (err) {
+      handleError(err);
+      return false;
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // প্রোফাইল Delete
+  const deleteProfile = async (role, title) => {
+    if (!window.confirm(`Delete the ${title} profile? This cannot be undone.`))
+      return;
+    setSavingProfile(true);
+    setError("");
+    try {
+      await api(`/profile/${role}`, { method: "DELETE" });
+      setProfiles((p) => ({ ...p, [role]: null }));
+      flash("Profile deleted.");
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // স্যালারি (মাস বদলালে)
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      api(`/salaries?type=teacher&month=${month}`),
+      api(`/salaries?type=employee&month=${month}`),
+    ])
+      .then(([t, e]) => {
+        if (!alive) return;
+        setTeachers(t.items || []);
+        setEmployees(e.items || []);
+      })
+      .catch((err) => alive && handleError(err))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [month, handleError]);
+
+  const markPaid = async (id) => {
+    setPayingId(id);
+    try {
+      const { item } = await api(`/salaries/${id}/pay`, {
+        method: "PATCH",
+        body: JSON.stringify({ month }),
+      });
+      const upd = (list) => list.map((r) => (r._id === id ? item : r));
+      setTeachers(upd);
+      setEmployees(upd);
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setPayingId(null);
+    }
+  };
+
+  const sum = (rows, status) =>
+    rows
+      .filter((r) => !status || r.status === status)
+      .reduce((a, r) => a + net(r), 0);
+
+  const go = (key) => {
+    setTab(key);
+    setMenuOpen(false);
+  };
+
+  const current = MENU.find((m) => m.key === tab);
+
+  return (
+    <div className="min-h-screen bg-gray-50 lg:flex">
+      {/* Mobile overlay */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#004d5a] text-white flex flex-col transform transition-transform duration-200 lg:static lg:translate-x-0 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="p-4 border-b border-white/10">
+          <Link to="/" className="inline-block bg-white rounded-md px-2 py-1">
+            <img src={logo} alt="Tarbiyah logo" className="h-9 w-auto" />
+          </Link>
+        </div>
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          {MENU.map((m) => (
             <button
-              onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-red-600 hover:bg-red-50 transition-all mt-4 border-t border-gray-200 pt-4"
+              key={m.key}
+              onClick={() => go(m.key)}
+              aria-current={tab === m.key ? "page" : undefined}
+              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                tab === m.key
+                  ? "bg-white text-[#004d5a]"
+                  : "text-teal-50 hover:bg-white/10"
+              }`}
             >
-              <FaSignOutAlt className="text-xl" />
-              <span className="text-sm font-medium">Logout</span>
+              {m.label}
             </button>
-          </nav>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-white/10">
+          <button
+            onClick={logout}
+            className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold bg-white/10 hover:bg-white/20 transition"
+          >
+            Log out
+          </button>
+        </div>
+      </aside>
 
-          <div className="p-4 text-xs text-gray-400 border-t border-gray-100">
-            <p>©Tarbiyah Online Madrasha</p>
-          </div>
-        </aside>
-
-        {isSidebarOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 z-40 md:hidden"
-            onClick={() => setIsSidebarOpen(false)}
-          />
-        )}
-
-        <main className="flex-1 p-4 md:p-6 w-full overflow-hidden">
-          <div className="bg-white p-3 rounded-xl shadow-sm border border-gray-200 mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-            <div>
-              <h1 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                <MdDashboard className="text-teal-600" /> Admin Dashboard
-                {adminDepartment && (
-                  <span className="bg-teal-100 text-teal-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                    {adminDepartment}
-                  </span>
-                )}
-              </h1>
-              <p className="text-xs text-gray-500">
-                Welcome back, {adminInfo.name}!
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-gray-700 hidden sm:block">
-                {adminInfo.name}
+      {/* Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center gap-3">
+          <button
+            onClick={() => setMenuOpen(true)}
+            className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-gray-100"
+            aria-label="Open menu"
+          >
+            <svg
+              className="w-6 h-6 text-[#004d5a]"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M4 6h16M4 12h16M4 18h16"
+              />
+            </svg>
+          </button>
+          <h1 className="text-lg sm:text-xl font-bold text-[#004d5a] flex-1 truncate">
+            {current.label}
+          </h1>
+          {profiles.manager && (
+            <button
+              onClick={() => go("manager")}
+              className="flex items-center gap-2 rounded-full hover:bg-gray-100 pr-3"
+            >
+              <Avatar
+                name={profiles.manager.name}
+                photo={profiles.manager.photo}
+                size="w-9 h-9"
+              />
+              <span className="hidden sm:block text-sm font-medium text-gray-700">
+                {profiles.manager.name}
               </span>
-              <button
-                onClick={handleLogout}
-                className="bg-red-500 hover:bg-red-600 text-white text-[10px] px-3 py-1.5 rounded-lg font-bold transition-all shadow-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
+            </button>
+          )}
+        </header>
 
-          <div className="h-[calc(100vh-170px)] overflow-hidden">
-            {renderContent()}
-          </div>
+        <main className="p-4 sm:p-6 space-y-5">
+          {notice && (
+            <div
+              role="status"
+              className="text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2 rounded-lg"
+            >
+              {notice}
+            </div>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg"
+            >
+              {error}
+            </div>
+          )}
+
+          {tab === "overview" && (
+            <>
+              <div className="flex items-center gap-3">
+                <label htmlFor="ov-month" className="text-sm text-gray-600">
+                  Month
+                </label>
+                <input
+                  id="ov-month"
+                  type="month"
+                  value={month}
+                  onChange={(e) => setMonth(e.target.value)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
+                />
+              </div>
+              {loading ? (
+                <p className="text-gray-500">Loading...</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                    <Stat label="Teacher salary" value={taka(sum(teachers))} />
+                    <Stat
+                      label="Employee salary"
+                      value={taka(sum(employees))}
+                    />
+                    <Stat
+                      label="Total paid"
+                      value={taka(
+                        sum(teachers, "paid") + sum(employees, "paid"),
+                      )}
+                      tone="text-green-700"
+                    />
+                    <Stat
+                      label="Total due"
+                      value={taka(sum(teachers, "due") + sum(employees, "due"))}
+                      tone="text-amber-700"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <button
+                      onClick={() => go("teacher")}
+                      className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a] transition"
+                    >
+                      <p className="font-semibold text-[#004d5a]">
+                        Teacher salary
+                      </p>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {teachers.length} records,{" "}
+                        {teachers.filter((r) => r.status !== "paid").length} due
+                      </p>
+                    </button>
+                    <button
+                      onClick={() => go("employee")}
+                      className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a] transition"
+                    >
+                      <p className="font-semibold text-[#004d5a]">
+                        Employee salary
+                      </p>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {employees.length} records,{" "}
+                        {employees.filter((r) => r.status !== "paid").length}{" "}
+                        due
+                      </p>
+                    </button>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {tab === "manager" && (
+            <ProfileSection
+              key="manager"
+              role="manager"
+              title="Manager"
+              person={profiles.manager}
+              onSave={saveProfile}
+              onDelete={deleteProfile}
+              saving={savingProfile}
+            />
+          )}
+          {tab === "chairman" && (
+            <ProfileSection
+              key="chairman"
+              role="chairman"
+              title="Chairman"
+              person={profiles.chairman}
+              onSave={saveProfile}
+              onDelete={deleteProfile}
+              saving={savingProfile}
+            />
+          )}
+
+          {tab === "teacher" && (
+            <SalarySection
+              title="teacher salary"
+              rows={teachers}
+              month={month}
+              setMonth={setMonth}
+              onPay={markPaid}
+              payingId={payingId}
+            />
+          )}
+          {tab === "employee" && (
+            <SalarySection
+              title="employee salary"
+              rows={employees}
+              month={month}
+              setMonth={setMonth}
+              onPay={markPaid}
+              payingId={payingId}
+            />
+          )}
         </main>
       </div>
     </div>
   );
 };
 
-// ==========================================
-// 1. DASHBOARD CONTENT
-// ==========================================
-const DashboardContent = ({ stats, notifications, department }) => {
-  const dashboardStats = [
-    {
-      label: (
-        <Link
-          to="/admin-dashboard/department"
-          className="hover:text-teal-600 text-[10px]"
-        >
-          Department
-        </Link>
-      ),
-      value: stats.totalDepartments,
-      icon: <FaHome className="text-blue-500" />,
-      color: "bg-blue-50",
-    },
-    {
-      label: (
-        <Link
-          to="/admin-dashboard/today-class"
-          className="hover:text-teal-600 text-[10px]"
-        >
-          Today's Class
-        </Link>
-      ),
-      value: stats.todayClasses,
-      icon: <FaCalendarAlt className="text-purple-500" />,
-      color: "bg-purple-50",
-    },
-    {
-      label: (
-        <Link
-          to="/admin-dashboard/new-admission"
-          className="hover:text-teal-600 text-[10px]"
-        >
-          New Admission
-        </Link>
-      ),
-      value: stats.newAdmissions,
-      icon: <FaUserPlus className="text-orange-500" />,
-      color: "bg-orange-50",
-    },
-    {
-      label: (
-        <Link
-          to="/admin-dashboard/notification"
-          className="hover:text-teal-600 text-[10px]"
-        >
-          Notification
-        </Link>
-      ),
-      value: stats.notifications,
-      icon: <FaBell className="text-red-500" />,
-      color: "bg-red-50",
-    },
-  ];
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      {/* ✅ Department Banner */}
-      {department && (
-        <div className="bg-gradient-to-r from-[#004d4d] to-[#006666] text-white p-3 rounded-xl shadow-sm flex items-center justify-between flex-shrink-0">
-          <div>
-            <p className="text-[10px] opacity-80">You are logged in as</p>
-            <p className="text-sm font-bold">{department} Department Admin</p>
-          </div>
-          <span className="text-2xl">🏛️</span>
-        </div>
-      )}
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 flex-shrink-0">
-        {dashboardStats.map((stat, index) => (
-          <div
-            key={index}
-            className={`${stat.color} p-3 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-all`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xl">{stat.icon}</span>
-              <span className="text-lg font-bold text-gray-800">
-                {stat.value}
-              </span>
-            </div>
-            <p className="text-[10px] text-gray-600 mt-1 font-medium">
-              {stat.label}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 flex-shrink-0">
-        <h3 className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-2">
-          <span className="text-teal-600">⚡</span> Quick Actions
-        </h3>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-          {[
-            {
-              label: "Add Student",
-              icon: "👨‍🎓",
-              color: "bg-blue-50",
-              link: "/admin-students/add",
-            },
-            {
-              label: "Add Teacher",
-              icon: "👨‍🏫",
-              color: "bg-green-50",
-              link: "/admin-teachers/assign",
-            },
-            {
-              label: "Create Class",
-              icon: "📚",
-              color: "bg-purple-50",
-              link: "/admin-batch-course/course-make",
-            },
-            {
-              label: "Fee Collection",
-              icon: "💰",
-              color: "bg-yellow-50",
-              link: "/admin-finance/admin-fee",
-            },
-            {
-              label: "Generate Report",
-              icon: "📊",
-              color: "bg-red-50",
-              link: "/admin-reports/admission",
-            },
-          ].map((action, index) => (
-            <Link
-              key={index}
-              to={action.link}
-              className={`${action.color} p-2 rounded-lg border border-gray-200 hover:shadow-md transition-all text-center`}
-            >
-              <div className="text-xl">{action.icon}</div>
-              <p className="text-[10px] font-medium text-gray-700 mt-0.5">
-                {action.label}
-              </p>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* Recent Activity & Notifications */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-0">
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 flex flex-col overflow-hidden">
-          <h3 className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-2 flex-shrink-0">
-            <span className="text-blue-600">🔄</span> Recent Activity
-          </h3>
-          <div className="flex-1 overflow-hidden">
-            <div className="space-y-2">
-              {[
-                {
-                  action: "New student admitted",
-                  detail: "Ahmed Hasan - Class 8",
-                  time: "2 hours ago",
-                },
-                {
-                  action: "Fee payment received",
-                  detail: "Class 9 - 5 students",
-                  time: "4 hours ago",
-                },
-                {
-                  action: "Teacher assigned",
-                  detail: "Ustadh Abdullah - Class 10",
-                  time: "Yesterday",
-                },
-                {
-                  action: "Exam result published",
-                  detail: "Mid Term 2026",
-                  time: "Yesterday",
-                },
-              ].map((activity, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-0"
-                >
-                  <div>
-                    <p className="text-xs font-medium text-gray-800">
-                      {activity.action}
-                    </p>
-                    <p className="text-[10px] text-gray-500">
-                      {activity.detail}
-                    </p>
-                  </div>
-                  <span className="text-[10px] text-gray-400">
-                    {activity.time}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 flex flex-col overflow-hidden">
-          <h3 className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-2 flex-shrink-0">
-            <FaBell className="text-yellow-600" /> Notifications
-          </h3>
-          <div className="flex-1 overflow-hidden">
-            {notifications.length > 0 ? (
-              <div className="space-y-2">
-                {notifications.slice(0, 4).map((notif) => (
-                  <div
-                    key={notif.id}
-                    className={`flex items-start gap-2 p-2 rounded-lg ${!notif.read ? "bg-blue-50" : "hover:bg-gray-50"}`}
-                  >
-                    <div
-                      className={`w-1.5 h-1.5 rounded-full mt-1 ${!notif.read ? "bg-blue-500" : "bg-gray-300"}`}
-                    ></div>
-                    <div className="flex-1">
-                      <p className="text-xs text-gray-700">{notif.message}</p>
-                      <p className="text-[10px] text-gray-400">{notif.time}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-gray-500">No notifications</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 2. STUDENT MANAGEMENT CONTENT
-// ==========================================
-const StudentManagementContent = ({ department }) => {
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [availableCourses, setAvailableCourses] = useState([]);
-  const [showApproveModal, setShowApproveModal] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState(null);
-
-  const generateStudentId = () => {
-    const year = new Date().getFullYear().toString().slice(-2);
-    const random = Math.floor(10000 + Math.random() * 90000);
-    return `TAR${year}${random}`;
-  };
-
-  useEffect(() => {
-    fetchStudents();
-    // eslint-disable-next-line
-  }, [refreshKey, department]);
-
-  useEffect(() => {
-    const fetchCourses = async () => {
-      try {
-        const response = await fetch(
-          "https://api.tarbiyahonline.com/api/courses/teacher/all",
-        );
-        const data = await response.json();
-        if (data.success) setAvailableCourses(data.courses || []);
-      } catch (err) {
-        console.error("❌ Error fetching courses:", err);
-      }
-    };
-    fetchCourses();
-  }, []);
-
-  const fetchStudents = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const url =
-        department && department !== "All"
-          ? `https://api.tarbiyahonline.com/api/students/all?department=${encodeURIComponent(department)}`
-          : "https://api.tarbiyahonline.com/api/students/all";
-
-      const response = await fetch(url, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      if (response.status === 404) {
-        setError("API endpoint not found!");
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-
-      if (data.success) {
-        const studentList = data.students || [];
-        setStudents(studentList);
-        if (studentList.length === 0) {
-          setError(`No students found in ${department || "this"} department.`);
-        }
-      } else {
-        setError(data.message || "Failed to fetch students");
-      }
-    } catch (error) {
-      console.error("❌ Error fetching students:", error);
-      setError(`Error: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ✅ Approve Student
-  const handleApproveStudent = async () => {
-    try {
-      if (!selectedStudent.studentId || !selectedStudent.studentId.trim()) {
-        Swal.fire({
-          icon: "warning",
-          title: "Student ID আবশ্যক!",
-          text: "অনুগ্রহ করে একটি Student ID দিন।",
-        });
-        return;
-      }
-
-      if (!selectedStudent.password || !selectedStudent.password.trim()) {
-        Swal.fire({
-          icon: "warning",
-          title: "Password আবশ্যক!",
-          text: "অনুগ্রহ করে একটি password দিন।",
-        });
-        return;
-      }
-
-      const response = await fetch(
-        `https://api.tarbiyahonline.com/api/students/approve/${selectedStudent._id}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentId: selectedStudent.studentId.trim(),
-            password: selectedStudent.password.trim(),
-            roll: selectedStudent.roll || "",
-            enrolledCourses: selectedStudent.enrolledCourses || [],
-          }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (data.success) {
-        const updatedStudents = students.map((s) =>
-          s._id === selectedStudent._id
-            ? {
-                ...s,
-                status: "Active",
-                studentId: selectedStudent.studentId.trim(),
-                roll: selectedStudent.roll,
-                enrolledCourses: selectedStudent.enrolledCourses || [],
-              }
-            : s,
-        );
-        setStudents(updatedStudents);
-        setShowApproveModal(false);
-
-        Swal.fire({
-          icon: "success",
-          title: "✅ Student Approved!",
-          html: `
-            <div style="text-align: left;">
-              <p><strong>Name:</strong> ${selectedStudent.name}</p>
-              <p><strong>Class:</strong> ${selectedStudent.class}</p>
-              <hr style="margin: 10px 0;">
-              <div style="background: #f0fdf4; padding: 12px; border-radius: 8px; border: 2px solid #86efac;">
-                <p style="font-weight: bold; color: #004d4d; margin-bottom: 8px;">🔑 Student Login Credentials:</p>
-                <p style="font-size: 15px;"><strong>Student ID:</strong> 
-                  <span style="color: #004d4d; font-size: 18px; letter-spacing: 1px; font-family: monospace;">${selectedStudent.studentId}</span>
-                </p>
-                <p><strong>Password:</strong> 
-                  <span style="color: #004d4d;">${selectedStudent.password}</span>
-                </p>
-                <p style="margin-top: 8px; font-size: 12px; color: #666;">
-                  📌 এই তথ্য স্টুডেন্টকে দিন — সে এটা দিয়ে লগইন করবে।
-                </p>
-              </div>
-            </div>
-          `,
-          confirmButtonColor: "#004d4d",
-          confirmButtonText: "OK",
-        });
-
-        setSelectedStudent(null);
-      } else {
-        Swal.fire({
-          icon: "error",
-          title: "Failed!",
-          text: data.message || "Could not approve student.",
-        });
-      }
-    } catch (error) {
-      console.error("❌ Error approving student:", error);
-      Swal.fire({
-        icon: "error",
-        title: "Failed!",
-        text: "Could not approve student. Please try again.",
-      });
-    }
-  };
-
-  // ✅ Delete Student
-  const handleDelete = async (id, name) => {
-    const result = await Swal.fire({
-      title: `Delete ${name}?`,
-      text: "You won't be able to revert this!",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      cancelButtonColor: "#3085d6",
-      confirmButtonText: "Yes, delete it!",
-    });
-
-    if (result.isConfirmed) {
-      try {
-        const response = await fetch(
-          `https://api.tarbiyahonline.com/api/students/delete/${id}`,
-          {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-          },
-        );
-
-        const data = await response.json();
-
-        if (data.success) {
-          setStudents(students.filter((s) => s._id !== id));
-          Swal.fire({
-            icon: "success",
-            title: "Deleted!",
-            text: "Student has been deleted.",
-            timer: 1500,
-            showConfirmButton: false,
-          });
-        } else {
-          Swal.fire({
-            icon: "error",
-            title: "Failed!",
-            text: data.message || "Could not delete student.",
-          });
-        }
-      } catch (error) {
-        console.error("❌ Error deleting student:", error);
-        Swal.fire({
-          icon: "error",
-          title: "Failed!",
-          text: "Could not delete student.",
-        });
-      }
-    }
-  };
-
-  // ✅ Course toggle
-  const handleToggleCourse = (courseId) => {
-    const currentList = selectedStudent.enrolledCourses || [];
-    const updated = currentList.includes(courseId)
-      ? currentList.filter((id) => id !== courseId)
-      : [...currentList, courseId];
-
-    setSelectedStudent({
-      ...selectedStudent,
-      enrolledCourses: updated,
-    });
-  };
-
-  // Filter students
-  const filteredStudents = students
-    .filter((s) => {
-      if (filter === "all") return true;
-      if (filter === "pending") return s.status === "Pending";
-      if (filter === "active") return s.status === "Active";
-      if (filter === "inactive") return s.status === "Inactive";
-      return true;
-    })
-    .filter((s) => {
-      if (!searchTerm) return true;
-      const term = searchTerm.toLowerCase();
-      return (
-        s.name?.toLowerCase().includes(term) ||
-        s.phone?.includes(term) ||
-        s.email?.toLowerCase().includes(term) ||
-        s.studentId?.toLowerCase().includes(term) ||
-        s.username?.toLowerCase().includes(term) ||
-        s.roll?.toLowerCase().includes(term) ||
-        s.class?.toLowerCase().includes(term)
-      );
-    });
-
-  const pendingCount = students.filter((s) => s.status === "Pending").length;
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-sm text-gray-500 mt-3">Loading students...</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0 flex-wrap gap-2">
-        <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-          <FaUsers className="text-blue-600" /> Student Management
-          {department && (
-            <span className="bg-teal-100 text-teal-700 text-xs font-bold px-2 py-0.5 rounded-full">
-              {department}
-            </span>
-          )}
-          <span className="text-xs font-normal text-gray-500">
-            (Total: {students.length})
-          </span>
-          {pendingCount > 0 && (
-            <span className="bg-yellow-100 text-yellow-700 px-2 py-1 rounded-lg text-xs font-bold animate-pulse flex items-center gap-1">
-              <span className="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></span>
-              {pendingCount} Pending
-            </span>
-          )}
-        </h2>
-        <div className="flex items-center gap-2 flex-wrap">
-          <input
-            type="text"
-            placeholder="Search..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="px-2 py-1 border rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 w-28"
-          />
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="px-2 py-1 border rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="all">All</option>
-            <option value="pending">Pending</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-          <button
-            onClick={() => setRefreshKey((prev) => prev + 1)}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1"
-          >
-            🔄 Refresh
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-3 py-2 rounded-lg text-xs flex-shrink-0">
-          ⚠️ {error}
-        </div>
-      )}
-
-      {/* Table */}
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Name & Contact
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Student ID
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Class
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Roll
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {filteredStudents.map((student) => (
-                <tr
-                  key={student._id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2">
-                    <p className="text-xs font-medium text-gray-800">
-                      {student.name}
-                    </p>
-                    <p className="text-[10px] text-gray-500">
-                      📱 {student.phone}
-                    </p>
-                    {student.email && (
-                      <p className="text-[10px] text-gray-400">
-                        ✉️ {student.email}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-xs font-mono">
-                    {student.studentId ? (
-                      <span className="text-blue-600 font-semibold bg-blue-50 px-1.5 py-0.5 rounded">
-                        {student.studentId}
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 text-[10px]">
-                        Not assigned
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {student.class || student.course || "N/A"}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {student.roll || (
-                      <span className="text-gray-400 text-[10px]">N/A</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${
-                        student.status === "Active"
-                          ? "bg-green-100 text-green-700"
-                          : student.status === "Pending"
-                            ? "bg-yellow-100 text-yellow-700 animate-pulse"
-                            : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {student.status || "Pending"}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => {
-                          setSelectedStudent({
-                            ...student,
-                            studentId: student.studentId || generateStudentId(),
-                            password: student.password || "student123S@",
-                            roll: student.roll || "",
-                            enrolledCourses: student.enrolledCourses || [],
-                          });
-                          setShowApproveModal(true);
-                        }}
-                        className="text-blue-600 hover:text-blue-800 p-1 hover:bg-blue-50 rounded-lg transition-colors"
-                        title="View / Approve"
-                      >
-                        <FaEye size={16} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(student._id, student.name)}
-                        className="text-red-600 hover:text-red-800 p-1 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Delete"
-                      >
-                        <FaTrash size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filteredStudents.length === 0 && (
-                <tr>
-                  <td
-                    colSpan="6"
-                    className="px-3 py-8 text-center text-gray-400 text-sm"
-                  >
-                    No students found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ✅ Approve Modal */}
-      {showApproveModal && selectedStudent && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4 border-b pb-3">
-              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <FaCheckCircle className="text-green-600" /> Student Details
-              </h3>
-              <button
-                onClick={() => {
-                  setShowApproveModal(false);
-                  setSelectedStudent(null);
-                }}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="bg-gray-50 p-4 rounded-lg mb-4 space-y-1 text-xs">
-              <p>
-                <strong>Name:</strong> {selectedStudent.name}
-              </p>
-              <p>
-                <strong>Email:</strong> {selectedStudent.email || "N/A"}
-              </p>
-              <p>
-                <strong>Phone:</strong> {selectedStudent.phone || "N/A"}
-              </p>
-              <p>
-                <strong>Class:</strong>{" "}
-                {selectedStudent.class || selectedStudent.course || "N/A"}
-              </p>
-              <p>
-                <strong>Guardian:</strong>{" "}
-                {selectedStudent.guardianName ||
-                  selectedStudent.fatherName ||
-                  "N/A"}
-              </p>
-              <p>
-                <strong>Address:</strong>{" "}
-                {selectedStudent.presentAddress ||
-                  selectedStudent.address ||
-                  "N/A"}
-              </p>
-              <p>
-                <strong>NID:</strong> {selectedStudent.dobOrNid || "N/A"}
-              </p>
-              <p>
-                <strong>Status:</strong>{" "}
-                <span className="text-yellow-600 font-semibold">
-                  {selectedStudent.status || "Pending"}
-                </span>
-              </p>
-            </div>
-
-            <div className="space-y-3 border-t pt-3">
-              <h4 className="text-sm font-bold text-gray-700">
-                🔑 Set Login Credentials
-              </h4>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Student ID <span className="text-red-500">*</span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={selectedStudent.studentId || ""}
-                    onChange={(e) =>
-                      setSelectedStudent({
-                        ...selectedStudent,
-                        studentId: e.target.value,
-                      })
-                    }
-                    className="flex-1 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 font-mono"
-                    placeholder="e.g., TAR2648213"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedStudent({
-                        ...selectedStudent,
-                        studentId: generateStudentId(),
-                      })
-                    }
-                    className="px-3 py-2 bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold rounded-lg transition-all whitespace-nowrap"
-                    title="Auto-generate Student ID"
-                  >
-                    🎲 Auto
-                  </button>
-                </div>
-                <p className="text-xs text-gray-400 mt-1">
-                  💡 এই ID দিয়েই স্টুডেন্ট লগইন করবে।
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Roll Number{" "}
-                  <span className="text-gray-400 text-xs">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={selectedStudent.roll || ""}
-                  onChange={(e) =>
-                    setSelectedStudent({
-                      ...selectedStudent,
-                      roll: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  placeholder="e.g., 01"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Password <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={selectedStudent.password || ""}
-                  onChange={(e) =>
-                    setSelectedStudent({
-                      ...selectedStudent,
-                      password: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  placeholder="Enter password"
-                />
-                <p className="text-xs text-gray-400 mt-1">
-                  💡 Default: <strong>student123S@</strong>
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2 border-t pt-3 mt-3">
-              <h4 className="text-sm font-bold text-gray-700 flex items-center justify-between">
-                <span>📚 Assign Courses</span>
-                <span className="text-xs font-normal text-gray-500">
-                  {(selectedStudent.enrolledCourses || []).length} selected
-                </span>
-              </h4>
-
-              {availableCourses.length === 0 ? (
-                <p className="text-xs text-gray-400 italic">
-                  No courses available.
-                </p>
-              ) : (
-                <div className="border rounded-lg p-3 max-h-40 overflow-y-auto space-y-1.5 bg-gray-50">
-                  {availableCourses.map((course) => {
-                    const isChecked = (
-                      selectedStudent.enrolledCourses || []
-                    ).includes(course._id);
-                    return (
-                      <label
-                        key={course._id}
-                        className={`flex items-start gap-2 p-2 rounded-lg cursor-pointer transition-all ${
-                          isChecked
-                            ? "bg-teal-50 border border-teal-200"
-                            : "hover:bg-white border border-transparent"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleToggleCourse(course._id)}
-                          className="mt-0.5 h-4 w-4 text-[#004d4d] focus:ring-[#004d4d] border-gray-300 rounded cursor-pointer"
-                        />
-                        <div className="flex-1">
-                          <p className="text-xs font-semibold text-gray-800">
-                            {course.code}
-                          </p>
-                          <p className="text-[10px] text-gray-600">
-                            {course.title}
-                          </p>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
-              <button
-                onClick={() => {
-                  setShowApproveModal(false);
-                  setSelectedStudent(null);
-                }}
-                className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg font-medium"
-              >
-                Close
-              </button>
-              <button
-                onClick={handleApproveStudent}
-                className="px-4 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all flex items-center gap-2 font-medium"
-              >
-                <FaCheckCircle size={14} /> Approve & Activate
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ==========================================
-// 3. TEACHER MANAGEMENT CONTENT
-// ==========================================
-const TeacherManagementContent = ({ teachers, department }) => {
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-          <FaChalkboardTeacher className="text-green-600" /> Teacher Management
-          {department && (
-            <span className="bg-teal-100 text-teal-700 text-xs font-bold px-2 py-0.5 rounded-full">
-              {department}
-            </span>
-          )}
-        </h2>
-        <Link
-          to="/admin-teachers/assign"
-          className="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Add Teacher
-        </Link>
-      </div>
-
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Name
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Subject
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Class
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Attendance
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {teachers.map((teacher) => (
-                <tr
-                  key={teacher.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2">
-                    <div>
-                      <p className="text-xs font-medium text-gray-800">
-                        {teacher.name}
-                      </p>
-                      <p className="text-[10px] text-gray-500">
-                        Joined: {teacher.joinDate}
-                      </p>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {teacher.subject}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {teacher.class}
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <span
-                        className={`text-xs font-bold ${teacher.attendance >= 80 ? "text-green-600" : teacher.attendance >= 60 ? "text-yellow-600" : "text-red-600"}`}
-                      >
-                        {teacher.attendance}%
-                      </span>
-                      <div className="w-12 h-1 bg-gray-200 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${teacher.attendance >= 80 ? "bg-green-500" : teacher.attendance >= 60 ? "bg-yellow-500" : "bg-red-500"}`}
-                          style={{ width: `${teacher.attendance}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${teacher.status === "Active" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {teacher.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to="/admin-teachers/overview"
-                        className="text-blue-600 hover:text-blue-800 p-0.5"
-                        title="View"
-                      >
-                        <FaEye size={12} />
-                      </Link>
-                      <Link
-                        to="/admin-teachers/assign"
-                        className="text-green-600 hover:text-green-800 p-0.5"
-                        title="Edit"
-                      >
-                        <FaEdit size={12} />
-                      </Link>
-                      <button
-                        className="text-red-600 hover:text-red-800 p-0.5"
-                        title="Delete"
-                      >
-                        <FaTrash size={12} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 4. BATCH & COURSE CONTENT
-// ==========================================
-const BatchCourseContent = () => {
-  const [activeTab, setActiveTab] = useState("batch-make");
-
-  const tabs = [
-    {
-      id: "batch-make",
-      label: "Batch Make",
-      icon: <FaLayerGroup size={14} />,
-      path: "/admin-batch-course/batch-make",
-    },
-    {
-      id: "course-make",
-      label: "Course Make",
-      icon: <FaBookOpen size={14} />,
-      path: "/admin-batch-course/course-make",
-    },
-    {
-      id: "syllabus",
-      label: "Syllabus",
-      icon: <FaListAlt size={14} />,
-      path: "/admin-batch-course/syllabus",
-    },
-    {
-      id: "clear-routine",
-      label: "Clear Routine",
-      icon: <FaRoute size={14} />,
-      path: "/admin-batch-course/clear-routine",
-    },
-  ];
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-          <FaLayerGroup className="text-indigo-600" /> Batch & Course
-        </h2>
-      </div>
-
-      <div className="flex gap-1 bg-gray-100 p-1 rounded-lg flex-shrink-0 overflow-x-auto">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.id}
-            to={tab.path}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              activeTab === tab.id
-                ? "bg-white text-indigo-600 shadow-sm"
-                : "text-gray-600 hover:bg-gray-200"
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-          </Link>
-        ))}
-      </div>
-
-      <div className="flex-1 overflow-hidden">
-        {activeTab === "batch-make" && <BatchMakeContent />}
-        {activeTab === "course-make" && <CourseMakeContent />}
-        {activeTab === "syllabus" && <SyllabusContent />}
-        {activeTab === "clear-routine" && <ClearRoutineContent />}
-      </div>
-    </div>
-  );
-};
-
-const BatchMakeContent = () => {
-  const [batches] = useState([
-    {
-      id: 1,
-      name: "Batch 2026-A",
-      course: "Tajweed",
-      students: 30,
-      status: "Active",
-      startDate: "2026-01-15",
-    },
-    {
-      id: 2,
-      name: "Batch 2026-B",
-      course: "Tafsir",
-      students: 25,
-      status: "Active",
-      startDate: "2026-02-01",
-    },
-    {
-      id: 3,
-      name: "Batch 2026-C",
-      course: "Hadith",
-      students: 28,
-      status: "Upcoming",
-      startDate: "2026-03-10",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">Batch List</h3>
-        <Link
-          to="/admin-batch-course/batch-make"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Create Batch
-        </Link>
-      </div>
-
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Batch Name
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Course
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Students
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {batches.map((batch) => (
-                <tr
-                  key={batch.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {batch.name}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {batch.course}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {batch.students}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${batch.status === "Active" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {batch.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to="/admin-batch-course/batch-make"
-                        className="text-blue-600 hover:text-blue-800 p-0.5"
-                        title="View"
-                      >
-                        <FaEye size={12} />
-                      </Link>
-                      <Link
-                        to="/admin-batch-course/batch-make"
-                        className="text-green-600 hover:text-green-800 p-0.5"
-                        title="Edit"
-                      >
-                        <FaEdit size={12} />
-                      </Link>
-                      <button
-                        className="text-red-600 hover:text-red-800 p-0.5"
-                        title="Delete"
-                      >
-                        <FaTrash size={12} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const CourseMakeContent = () => {
-  const [courses] = useState([
-    {
-      id: 1,
-      name: "Tajweed - Beginner",
-      code: "TAJ-101",
-      duration: "3 months",
-      students: 30,
-      status: "Active",
-    },
-    {
-      id: 2,
-      name: "Tafsir - Quranic Studies",
-      code: "TAF-201",
-      duration: "4 months",
-      students: 25,
-      status: "Active",
-    },
-    {
-      id: 3,
-      name: "Hadith - Sahih Bukhari",
-      code: "HAD-301",
-      duration: "6 months",
-      students: 28,
-      status: "Active",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">Course List</h3>
-        <Link
-          to="/admin-batch-course/course-make"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Create Course
-        </Link>
-      </div>
-
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Course Name
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Code
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Duration
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Students
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {courses.map((course) => (
-                <tr
-                  key={course.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {course.name}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {course.code}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {course.duration}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {course.students}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${course.status === "Active" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {course.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to="/admin-batch-course/course-make"
-                        className="text-blue-600 hover:text-blue-800 p-0.5"
-                        title="View"
-                      >
-                        <FaEye size={12} />
-                      </Link>
-                      <Link
-                        to="/admin-batch-course/course-make"
-                        className="text-green-600 hover:text-green-800 p-0.5"
-                        title="Edit"
-                      >
-                        <FaEdit size={12} />
-                      </Link>
-                      <button
-                        className="text-red-600 hover:text-red-800 p-0.5"
-                        title="Delete"
-                      >
-                        <FaTrash size={12} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const SyllabusContent = () => {
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">
-          Syllabus Management
-        </h3>
-        <Link
-          to="/admin-batch-course/syllabus"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Add Syllabus
-        </Link>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8 text-center flex-1 flex items-center justify-center">
-        <div>
-          <FaBookOpen className="text-6xl text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-500 text-sm">
-            Syllabus management feature coming soon
-          </p>
-          <p className="text-gray-400 text-xs mt-1">
-            Add and manage course syllabi here
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const ClearRoutineContent = () => {
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">Clear Routine</h3>
-        <Link
-          to="/admin-batch-course/clear-routine"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Create Routine
-        </Link>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8 text-center flex-1 flex items-center justify-center">
-        <div>
-          <FaRoute className="text-6xl text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-500 text-sm">
-            Routine management feature coming soon
-          </p>
-          <p className="text-gray-400 text-xs mt-1">
-            Create and manage class routines here
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 5. ABSENCE STUDENT CONTENT
-// ==========================================
-const AbsenceStudentContent = () => {
-  const [absentStudents] = useState([
-    {
-      id: 1,
-      name: "Mohammad Ali",
-      class: "Class 10",
-      date: "2026-07-25",
-      reason: "Sick",
-      status: "Absent",
-    },
-    {
-      id: 2,
-      name: "Abdullah Karim",
-      class: "Class 9",
-      date: "2026-07-25",
-      reason: "Family Event",
-      status: "Leave",
-    },
-    {
-      id: 3,
-      name: "Maryam Akter",
-      class: "Class 8",
-      date: "2026-07-25",
-      reason: "Not Reported",
-      status: "Absent",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <h2 className="text-base font-bold text-gray-800 flex items-center gap-2 flex-shrink-0">
-        <FaUserTimes className="text-red-600" /> Absence Student Community
-      </h2>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Name
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Class
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Date
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Reason
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {absentStudents.map((student) => (
-                <tr
-                  key={student.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {student.name}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {student.class}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {student.date}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {student.reason}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${student.status === "Absent" ? "bg-red-100 text-red-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {student.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 6. FINANCE CONTENT
-// ==========================================
-const FinanceContent = () => {
-  const [invoices] = useState([
-    {
-      id: 1,
-      student: "Ahmed Hasan",
-      class: "Class 8",
-      amount: 5000,
-      status: "Paid",
-      date: "2026-07-01",
-    },
-    {
-      id: 2,
-      student: "Fatima Begum",
-      class: "Class 9",
-      amount: 5000,
-      status: "Pending",
-      date: "2026-07-01",
-    },
-    {
-      id: 3,
-      student: "Mohammad Ali",
-      class: "Class 10",
-      amount: 5000,
-      status: "Paid",
-      date: "2026-07-01",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-          <FaMoneyBillWave className="text-green-600" /> Finance
-        </h2>
-        <Link
-          to="/admin-finance/invoice"
-          className="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Generate Invoice
-        </Link>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 flex-shrink-0">
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 text-center">
-          <p className="text-xl font-bold text-green-600">৳125,000</p>
-          <p className="text-[10px] text-gray-500">Total Income</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 text-center">
-          <p className="text-xl font-bold text-yellow-600">৳35,000</p>
-          <p className="text-[10px] text-gray-500">Pending Fees</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 text-center">
-          <p className="text-xl font-bold text-blue-600">৳90,000</p>
-          <p className="text-[10px] text-gray-500">Collected</p>
-        </div>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Student
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Class
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Amount
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {invoices.map((invoice) => (
-                <tr
-                  key={invoice.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {invoice.student}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {invoice.class}
-                  </td>
-                  <td className="px-3 py-2 text-xs font-semibold text-gray-800">
-                    ৳{invoice.amount}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${invoice.status === "Paid" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {invoice.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <Link
-                      to="/admin-finance/invoice"
-                      className="text-blue-600 hover:text-blue-800 p-0.5"
-                      title="View Invoice"
-                    >
-                      <FaFileInvoice size={12} />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 7. EXAM CONTENT
-// ==========================================
-const ExamContent = () => {
-  const [activeTab, setActiveTab] = useState("exam-make");
-
-  const tabs = [
-    {
-      id: "exam-make",
-      label: "Exam Make",
-      icon: <FaCalendarPlus size={14} />,
-      path: "/admin-exam/make",
-    },
-    {
-      id: "result-publish",
-      label: "Result Publish",
-      icon: <FaFileAlt size={14} />,
-      path: "/admin-exam/result",
-    },
-    {
-      id: "certificate-permission",
-      label: "Certificate Permission",
-      icon: <FaCertificate size={14} />,
-      path: "/admin-exam/certificate",
-    },
-  ];
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-          <FaCalendarCheck className="text-purple-600" /> Exam Management
-        </h2>
-      </div>
-      <div className="flex gap-1 bg-gray-100 p-1 rounded-lg flex-shrink-0 overflow-x-auto">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.id}
-            to={tab.path}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              activeTab === tab.id
-                ? "bg-white text-purple-600 shadow-sm"
-                : "text-gray-600 hover:bg-gray-200"
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-          </Link>
-        ))}
-      </div>
-      <div className="flex-1 overflow-hidden">
-        {activeTab === "exam-make" && <ExamMakeContent />}
-        {activeTab === "result-publish" && <ResultPublishContent />}
-        {activeTab === "certificate-permission" && (
-          <CertificatePermissionContent />
-        )}
-      </div>
-    </div>
-  );
-};
-
-const ExamMakeContent = () => {
-  const [exams] = useState([
-    {
-      id: 1,
-      title: "Mid Term Exam 2026",
-      class: "Class 8",
-      subject: "Tajweed",
-      date: "2026-06-15",
-      status: "Upcoming",
-    },
-    {
-      id: 2,
-      title: "Weekly Test - Week 3",
-      class: "Class 9",
-      subject: "Tafsir",
-      date: "2026-07-10",
-      status: "Completed",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">Exam List</h3>
-        <Link
-          to="/admin-exam/make"
-          className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Create Exam
-        </Link>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Exam Title
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Class
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Subject
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Date
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {exams.map((exam) => (
-                <tr
-                  key={exam.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {exam.title}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {exam.class}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {exam.subject}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {exam.date}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${exam.status === "Upcoming" ? "bg-yellow-100 text-yellow-700" : "bg-green-100 text-green-700"}`}
-                    >
-                      {exam.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to="/admin-exam/make"
-                        className="text-blue-600 hover:text-blue-800 p-0.5"
-                        title="View"
-                      >
-                        <FaEye size={12} />
-                      </Link>
-                      <Link
-                        to="/admin-exam/make"
-                        className="text-green-600 hover:text-green-800 p-0.5"
-                        title="Edit"
-                      >
-                        <FaEdit size={12} />
-                      </Link>
-                      <button
-                        className="text-red-600 hover:text-red-800 p-0.5"
-                        title="Delete"
-                      >
-                        <FaTrash size={12} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const ResultPublishContent = () => {
-  const [results] = useState([
-    {
-      id: 1,
-      exam: "Mid Term Exam 2026",
-      class: "Class 8",
-      published: "2026-06-20",
-      status: "Published",
-    },
-    {
-      id: 2,
-      exam: "Weekly Test - Week 3",
-      class: "Class 9",
-      published: "2026-07-12",
-      status: "Published",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">Result List</h3>
-        <Link
-          to="/admin-exam/result"
-          className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Publish Result
-        </Link>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Exam
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Class
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Published Date
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {results.map((result) => (
-                <tr
-                  key={result.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {result.exam}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {result.class}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {result.published}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${result.status === "Published" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {result.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to="/admin-exam/result"
-                        className="text-blue-600 hover:text-blue-800 p-0.5"
-                        title="View"
-                      >
-                        <FaEye size={12} />
-                      </Link>
-                      <Link
-                        to="/admin-exam/result"
-                        className="text-green-600 hover:text-green-800 p-0.5"
-                        title="Edit"
-                      >
-                        <FaEdit size={12} />
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const CertificatePermissionContent = () => {
-  const [certificates] = useState([
-    {
-      id: 1,
-      student: "Ahmed Hasan",
-      course: "Tajweed",
-      issueDate: "2026-06-30",
-      status: "Issued",
-    },
-    {
-      id: 2,
-      student: "Fatima Begum",
-      course: "Tafsir",
-      issueDate: "2026-06-30",
-      status: "Pending",
-    },
-    {
-      id: 3,
-      student: "Mohammad Ali",
-      course: "Hadith",
-      issueDate: "-",
-      status: "Pending",
-    },
-  ]);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h3 className="text-sm font-semibold text-gray-800">
-          Certificate Permission
-        </h3>
-        <Link
-          to="/admin-exam/certificate"
-          className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-        >
-          <FaPlusCircle size={12} /> Issue Certificate
-        </Link>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Student
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Course
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Issue Date
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {certificates.map((cert) => (
-                <tr
-                  key={cert.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {cert.student}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {cert.course}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {cert.issueDate}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${cert.status === "Issued" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {cert.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to="/admin-exam/certificate"
-                        className="text-blue-600 hover:text-blue-800 p-0.5"
-                        title="View"
-                      >
-                        <FaEye size={12} />
-                      </Link>
-                      <Link
-                        to="/admin-exam/certificate"
-                        className="text-green-600 hover:text-green-800 p-0.5"
-                        title="Edit"
-                      >
-                        <FaEdit size={12} />
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 8. REPORT & ANALYTICS CONTENT
-// ==========================================
-const ReportAnalyticsContent = () => {
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <h2 className="text-base font-bold text-gray-800 flex items-center gap-2 flex-shrink-0">
-        <FaChartLine className="text-purple-600" /> Report & Analytics
-      </h2>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 flex-shrink-0">
-        {[
-          {
-            label: "Admission Report",
-            icon: <FaUserPlus className="text-blue-500" />,
-            color: "bg-blue-50",
-            path: "/admin-reports/admission",
-          },
-          {
-            label: "Attendance Report",
-            icon: <FaClipboardList className="text-green-500" />,
-            color: "bg-green-50",
-            path: "/admin-reports/attendance",
-          },
-          {
-            label: "Income Report",
-            icon: <FaMoneyBillWave className="text-yellow-500" />,
-            color: "bg-yellow-50",
-            path: "/admin-reports/income",
-          },
-        ].map((report, index) => (
-          <Link
-            key={index}
-            to={report.path}
-            className={`${report.color} p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-all text-center`}
-          >
-            <div className="text-2xl">{report.icon}</div>
-            <p className="text-xs font-medium text-gray-700 mt-1">
-              {report.label}
-            </p>
-            <p className="text-[10px] text-gray-500 mt-0.5">
-              Click to generate
-            </p>
-          </Link>
-        ))}
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 text-center flex-1 flex items-center justify-center">
-        <p className="text-sm text-gray-500">
-          Select a report type to view detailed analytics
-        </p>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 9. CRM CONTENT
-// ==========================================
-const CRMContent = () => {
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <h2 className="text-base font-bold text-gray-800 flex items-center gap-2 flex-shrink-0">
-        <FaDatabase className="text-teal-600" /> CRM Management
-      </h2>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex-1">
-        <h3 className="text-sm font-semibold text-gray-800 mb-3">Data Entry</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Link
-            to="/admin-crm/data-entry"
-            className="bg-blue-50 hover:bg-blue-100 p-4 rounded-lg border border-blue-200 text-center transition-all"
-          >
-            <FaUserGraduate className="text-2xl text-blue-500 mx-auto" />
-            <p className="text-xs font-medium text-gray-700 mt-1">
-              Student Data
-            </p>
-          </Link>
-          <Link
-            to="/admin-crm/data-entry"
-            className="bg-green-50 hover:bg-green-100 p-4 rounded-lg border border-green-200 text-center transition-all"
-          >
-            <FaChalkboardTeacher className="text-2xl text-green-500 mx-auto" />
-            <p className="text-xs font-medium text-gray-700 mt-1">
-              Teacher Data
-            </p>
-          </Link>
-          <Link
-            to="/admin-crm/data-entry"
-            className="bg-purple-50 hover:bg-purple-100 p-4 rounded-lg border border-purple-200 text-center transition-all"
-          >
-            <FaBook className="text-2xl text-purple-500 mx-auto" />
-            <p className="text-xs font-medium text-gray-700 mt-1">
-              Course Data
-            </p>
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 10. SALARY CONTENT
-// ==========================================
-const SalaryContent = () => {
-  const [salaryHistory] = useState([
-    {
-      id: 1,
-      teacher: "Ustadh Ahmad",
-      month: "June 2026",
-      amount: 45000,
-      status: "Paid",
-      date: "2026-06-30",
-    },
-    {
-      id: 2,
-      teacher: "Ustadh Muhammad",
-      month: "June 2026",
-      amount: 40000,
-      status: "Pending",
-      date: "2026-06-30",
-    },
-    {
-      id: 3,
-      teacher: "Ustadh Abdullah",
-      month: "June 2026",
-      amount: 42000,
-      status: "Paid",
-      date: "2026-06-30",
-    },
-  ]);
-
-  const totalSalary = salaryHistory.reduce((sum, item) => sum + item.amount, 0);
-  const dueSalary = salaryHistory
-    .filter((item) => item.status === "Pending")
-    .reduce((sum, item) => sum + item.amount, 0);
-
-  return (
-    <div className="h-full flex flex-col space-y-3 overflow-hidden">
-      <h2 className="text-base font-bold text-gray-800 flex items-center gap-2 flex-shrink-0">
-        <FaMoneyBillWave className="text-green-600" /> Salary
-      </h2>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 flex-shrink-0">
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 text-center">
-          <p className="text-xl font-bold text-blue-600">
-            ৳{totalSalary.toLocaleString()}
-          </p>
-          <p className="text-[10px] text-gray-500">Total Salary</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 text-center">
-          <p className="text-xl font-bold text-green-600">
-            ৳{(totalSalary - dueSalary).toLocaleString()}
-          </p>
-          <p className="text-[10px] text-gray-500">Paid Salary</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 text-center">
-          <p className="text-xl font-bold text-red-600">
-            ৳{dueSalary.toLocaleString()}
-          </p>
-          <p className="text-[10px] text-gray-500">Due Salary</p>
-        </div>
-      </div>
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex-1">
-        <div className="overflow-x-auto h-full">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Teacher
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Month
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Amount
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-600 uppercase">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {salaryHistory.map((item) => (
-                <tr
-                  key={item.id}
-                  className="hover:bg-gray-50 transition-colors"
-                >
-                  <td className="px-3 py-2 text-xs font-medium text-gray-800">
-                    {item.teacher}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-gray-600">
-                    {item.month}
-                  </td>
-                  <td className="px-3 py-2 text-xs font-semibold text-gray-800">
-                    ৳{item.amount}
-                  </td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[8px] px-1.5 py-0.5 rounded-full ${item.status === "Paid" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <Link
-                      to="/admin-salary/total"
-                      className="text-blue-600 hover:text-blue-800 p-0.5"
-                      title="View"
-                    >
-                      <FaEye size={12} />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default AdminDashboard;
+export default ManagerDashboard;

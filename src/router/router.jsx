@@ -183,6 +183,8 @@ import Teacher_routine from "../Page/Teacher_routine/Teacher_routine";
 import Teacher_payment from "../Page/Teacher_payment/Teacher_payment";
 import TeacherDashboard from "../Page/Dashboard/TeacherDashboard";
 import ManagerLogin from "../Page/ManagerLogin/ManagerLogin";
+import ManagerDashboard from "../Page/ManagerDashboard/ManagerDashboard";
+import ManagerRoute from "./ManagerRoute";
 
 // Course_kids_tajweed_enrollbnagla.jsx;
 //
@@ -624,6 +626,15 @@ export const router = createBrowserRouter([
       <PrivateRoute role="teacher">
         <TeacherDashboard />
       </PrivateRoute>
+    ),
+  },
+
+  {
+    path: "/manager-dashboard",
+    element: (
+      <ManagerRoute>
+        <ManagerDashboard />
+      </ManagerRoute>
     ),
   },
 
