@@ -1,6 +1,46 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
+
+// ============================================
+// 🔐 HARDCODED MANAGER CREDENTIALS
+// Email: Tarbiyahmanager@gmail.com
+// Password: Tarbiyah12#$%^G
+// ============================================
+const MANAGER_EMAIL = "Tarbiyahmanager@gmail.com";
+const MANAGER_PASSWORD = "Tarbiyah12#$%^G";
+
+// ===== password strength =====
+function getPasswordStrength(pwd) {
+  let score = 0;
+  if (pwd.length >= 6) score++;
+  if (pwd.length >= 10) score++;
+  if (/[a-z]/.test(pwd)) score++;
+  if (/[A-Z]/.test(pwd)) score++;
+  if (/\d/.test(pwd)) score++;
+  if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+  if (score <= 2)
+    return {
+      label: "Weak",
+      color: "bg-red-500",
+      text: "text-red-600",
+      width: "33%",
+    };
+  if (score <= 4)
+    return {
+      label: "Medium",
+      color: "bg-yellow-500",
+      text: "text-yellow-600",
+      width: "66%",
+    };
+  return {
+    label: "Strong",
+    color: "bg-green-500",
+    text: "text-green-600",
+    width: "100%",
+  };
+}
 
 const ManagerLogin = () => {
   const [email, setEmail] = useState("");
@@ -11,27 +51,48 @@ const ManagerLogin = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const strength = useMemo(() => getPasswordStrength(password), [password]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!email || !password) {
+    const trimmedEmail = email.trim().toLowerCase();
+
+    // ===== validation =====
+    if (!trimmedEmail || !password) {
       setError("Please enter your email and password.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long.");
       return;
     }
 
     setLoading(true);
     try {
-      // TODO: Replace with your backend login API
-      // const res = await fetch("/api/manager/login", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify({ email, password }),
-      // });
-      // if (!res.ok) throw new Error("Invalid email or password.");
-      // navigate("/manager-dashboard");
+      // ===== সরাসরি compare (case-insensitive email) =====
+      const emailOk = trimmedEmail === MANAGER_EMAIL.toLowerCase();
+      const passOk = password === MANAGER_PASSWORD;
 
-      console.log("Manager login:", { email, password, remember });
+      if (!emailOk || !passOk) {
+        setError("Invalid email or password.");
+        return;
+      }
+
+      // ===== session save =====
+      const storage = remember ? localStorage : sessionStorage;
+      storage.setItem(
+        "manager_auth",
+        JSON.stringify({ email: MANAGER_EMAIL, ts: Date.now() }),
+      );
+
+      // ===== ✅ Manager Dashboard এ redirect =====
+      navigate("/manager-dashboard", { replace: true });
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
     } finally {
@@ -51,7 +112,7 @@ const ManagerLogin = () => {
         </Link>
       </div>
 
-      {/* Right panel - form */}
+      {/* Form panel */}
       <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-10 lg:py-0">
         <div className="w-full max-w-md">
           <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8">
@@ -85,7 +146,7 @@ const ManagerLogin = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
               <div>
                 <label
                   htmlFor="email"
@@ -99,7 +160,8 @@ const ManagerLogin = () => {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="manager@tarbiyahonline.com"
+                  maxLength={120}
+                  placeholder="manager@tarbiyah.com"
                   className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-[#006b7a] focus:border-transparent transition"
                 />
               </div>
@@ -118,6 +180,7 @@ const ManagerLogin = () => {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    maxLength={128}
                     placeholder="Enter your password"
                     className="w-full border border-gray-300 rounded-lg px-4 py-2.5 pr-16 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-[#006b7a] focus:border-transparent transition"
                   />
@@ -129,6 +192,22 @@ const ManagerLogin = () => {
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
+
+                {password && (
+                  <div className="mt-2">
+                    <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${strength.color} transition-all duration-300`}
+                        style={{ width: strength.width }}
+                      />
+                    </div>
+                    <p
+                      className={`text-xs mt-1 font-semibold ${strength.text}`}
+                    >
+                      Password strength: {strength.label}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm">
