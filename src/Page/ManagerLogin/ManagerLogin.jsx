@@ -2,15 +2,11 @@ import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 
-// ============================================
-// 🔐 HARDCODED MANAGER CREDENTIALS
-// Email: Tarbiyahmanager@gmail.com
-// Password: Tarbiyah12#$%^G
-// ============================================
-const MANAGER_EMAIL = "Tarbiyahmanager@gmail.com";
-const MANAGER_PASSWORD = "Tarbiyah12#$%^G";
+const API = (import.meta.env.VITE_API_URL || "http://localhost:5010").replace(
+  /\/+$/,
+  "",
+);
 
-// ===== password strength =====
 function getPasswordStrength(pwd) {
   let score = 0;
   if (pwd.length >= 6) score++;
@@ -19,7 +15,6 @@ function getPasswordStrength(pwd) {
   if (/[A-Z]/.test(pwd)) score++;
   if (/\d/.test(pwd)) score++;
   if (/[^A-Za-z0-9]/.test(pwd)) score++;
-
   if (score <= 2)
     return {
       label: "Weak",
@@ -59,7 +54,6 @@ const ManagerLogin = () => {
 
     const trimmedEmail = email.trim().toLowerCase();
 
-    // ===== validation =====
     if (!trimmedEmail || !password) {
       setError("Please enter your email and password.");
       return;
@@ -75,26 +69,25 @@ const ManagerLogin = () => {
 
     setLoading(true);
     try {
-      // ===== সরাসরি compare (case-insensitive email) =====
-      const emailOk = trimmedEmail === MANAGER_EMAIL.toLowerCase();
-      const passOk = password === MANAGER_PASSWORD;
+      const res = await fetch(`${API}/api/manager/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmedEmail, password }),
+      });
 
-      if (!emailOk || !passOk) {
-        setError("Invalid email or password.");
-        return;
-      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Invalid credentials");
 
-      // ===== session save =====
       const storage = remember ? localStorage : sessionStorage;
+      storage.setItem("manager_token", data.token);
       storage.setItem(
         "manager_auth",
-        JSON.stringify({ email: MANAGER_EMAIL, ts: Date.now() }),
+        JSON.stringify({ email: data.email, ts: Date.now() }),
       );
 
-      // ===== ✅ Manager Dashboard এ redirect =====
       navigate("/manager-dashboard", { replace: true });
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(err.message || "Login failed. Try again.");
     } finally {
       setLoading(false);
     }
@@ -102,7 +95,6 @@ const ManagerLogin = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
-      {/* Mobile top bar */}
       <div className="lg:hidden bg-[#004d5a] py-3 px-4 flex justify-between items-center">
         <Link to="/" className="bg-white rounded-md px-2 py-1">
           <img src={logo} alt="Tarbiyah logo" className="h-9 w-auto" />
@@ -112,7 +104,6 @@ const ManagerLogin = () => {
         </Link>
       </div>
 
-      {/* Form panel */}
       <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-10 lg:py-0">
         <div className="w-full max-w-md">
           <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8">
@@ -192,7 +183,6 @@ const ManagerLogin = () => {
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
-
                 {password && (
                   <div className="mt-2">
                     <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
