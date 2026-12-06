@@ -3,6 +3,10 @@ import professorImg from "../../../image/profile.jpg";
 import HossainImg from "../../../image/Hridoy-Ustaz-01.png";
 import MamunImg from "../../../image/Abdullahmanun.jpg";
 import Mujahudul from "../../../image/Mujahidustad.jpeg";
+const API = (import.meta.env.VITE_API_URL || "http://localhost:5010").replace(
+  /\/+$/,
+  "",
+);
 
 const Appointment = () => {
   const [formData, setFormData] = useState({
@@ -102,28 +106,30 @@ Message: ${formData.message || "No message"}`,
   const handleFormSubmit = async (e) => {
     e.preventDefault();
 
-    // ভ্যালিডেশন
     if (!formData.firstName || !formData.phone || !formData.email) {
       alert("দয়া করে প্রথম নাম, ফোন নম্বর এবং ইমেইল পূরণ করুন।");
       return;
     }
 
-    // লোডিং শুরু
     setIsSending(true);
 
     try {
-      // ১. প্রথমে WhatsApp খুলুন
-      sendToWhatsApp();
+      // শুধু Backend এ save — WhatsApp/Email auto-open হবে না
+      const res = await fetch(`${API}/api/manager/appointments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to save appointment.");
+      }
 
-      // ২. একটু দেরি করে ইমেইল খুলুন
-      setTimeout(() => {
-        sendToEmail();
-        setIsSending(false);
-        setSubmitted(true);
-      }, 1000);
+      setSubmitted(true);
     } catch (error) {
-      console.error("Error sending message:", error);
-      alert("মেসেজ পাঠাতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।");
+      console.error("Submit error:", error);
+      alert(error.message || "মেসেজ পাঠাতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+    } finally {
       setIsSending(false);
     }
   };

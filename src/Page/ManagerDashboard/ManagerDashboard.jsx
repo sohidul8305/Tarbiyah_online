@@ -116,15 +116,7 @@ const staffTypeLabel = (s) => {
   return s.type.charAt(0).toUpperCase() + s.type.slice(1);
 };
 
-const DEPARTMENTS = [
-  "Quran Studies",
-  "Elders",
-  "Diploma",
-  "Alimiya",
-  "Administration",
-  "Accounts",
-  "Support",
-];
+const DEPARTMENTS = ["Quran Studies", "Elders", "Diploma", "Alimiya"];
 const DESIGNATIONS = {
   teacher: [
     "Senior Teacher",
@@ -152,7 +144,7 @@ const MENU = [
   { key: "students", label: "Students" },
   { key: "teachers", label: "Teachers" },
   { key: "batches", label: "Batches & Courses" },
-  { key: "notifications", label: "Notifications" },
+  { key: "appointments", label: "Appointments" }, // ✅ space removed
   { key: "finance", label: "Finance" },
   { key: "staff", label: "Staff Directory" },
   { key: "payroll", label: "Payroll" },
@@ -1109,6 +1101,500 @@ const SettingsPanel = ({ settings, onSave, saving }) => {
 };
 
 // ============================================================
+// STUDENT FORM MODAL
+// ============================================================
+const EMPTY_STUDENT = {
+  name: "",
+  studentId: "",
+  phone: "",
+  email: "",
+  gender: "",
+  department: "Quran Studies",
+  course: "",
+  batchId: "",
+  courseFee: 0,
+  scholarshipAmount: 0,
+  paidAmount: 0,
+  monthlyFee: 0,
+  paymentMethod: "Cash",
+  status: "Active",
+  notes: "",
+};
+
+const StudentFormModal = ({ initial, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_STUDENT,
+    ...(initial || {}),
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setNum = (k, v) => setForm((f) => ({ ...f, [k]: Number(v) || 0 }));
+
+  const due = Math.max(
+    (Number(form.courseFee) || 0) -
+      (Number(form.scholarshipAmount) || 0) -
+      (Number(form.paidAmount) || 0),
+    0,
+  );
+
+  const submit = (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!form.name.trim()) return setErr("Student name is required.");
+    if (!form.course.trim()) return setErr("Course is required.");
+    onSave({
+      ...form,
+      name: form.name.trim(),
+      course: form.course.trim(),
+      dueAmount: due,
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+
+      <div>
+        <h4 className="text-sm font-bold text-[#004d5a] mb-2">
+          Basic Information
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Full Name *
+            </label>
+            <input
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Student ID
+            </label>
+            <input
+              value={form.studentId}
+              onChange={(e) => set("studentId", e.target.value)}
+              placeholder="Auto-generated if empty"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Phone
+            </label>
+            <input
+              value={form.phone}
+              onChange={(e) => set("phone", e.target.value)}
+              placeholder="+8801XXXXXXXXX"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => set("email", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Gender
+            </label>
+            <select
+              value={form.gender}
+              onChange={(e) => set("gender", e.target.value)}
+              className={inputCls}
+            >
+              <option value="">—</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Status
+            </label>
+            <select
+              value={form.status}
+              onChange={(e) => set("status", e.target.value)}
+              className={inputCls}
+            >
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 className="text-sm font-bold text-[#004d5a] mb-2">
+          Course & Department
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Department *
+            </label>
+            <select
+              value={form.department}
+              onChange={(e) => set("department", e.target.value)}
+              className={inputCls}
+            >
+              {DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Course *
+            </label>
+            <input
+              value={form.course}
+              onChange={(e) => set("course", e.target.value)}
+              placeholder="e.g. Diploma in Islamic Studies"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Batch ID
+            </label>
+            <input
+              value={form.batchId}
+              onChange={(e) => set("batchId", e.target.value)}
+              placeholder="optional"
+              className={inputCls}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 className="text-sm font-bold text-[#004d5a] mb-2">Fees</h4>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Course Fee
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.courseFee}
+              onChange={(e) => setNum("courseFee", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Scholarship
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.scholarshipAmount}
+              onChange={(e) => setNum("scholarshipAmount", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Paid Amount
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.paidAmount}
+              onChange={(e) => setNum("paidAmount", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+        </div>
+        <div className="mt-3 bg-[#004d5a]/5 rounded-lg px-4 py-2 flex justify-between">
+          <span className="text-sm font-semibold text-gray-700">
+            Due Amount
+          </span>
+          <span className="font-bold text-red-700">{taka(due)}</span>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Notes
+        </label>
+        <textarea
+          rows={2}
+          value={form.notes}
+          onChange={(e) => set("notes", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+
+      <div className="flex gap-3 pt-2 border-t border-gray-200">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving
+            ? "Saving..."
+            : initial?._id
+              ? "Update Student"
+              : "Add Student"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// TEACHER FORM MODAL
+// ============================================================
+const EMPTY_TEACHER = {
+  name: "",
+  email: "",
+  phone: "",
+  gender: "",
+  designation: "Teacher",
+  department: "Quran Studies",
+  qualification: "",
+  joinDate: "",
+  baseSalary: 0,
+  perClassRate: 0,
+  bio: "",
+  address: "",
+  status: "Active",
+};
+
+const TeacherFormModal = ({ initial, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_TEACHER,
+    ...(initial || {}),
+    joinDate: initial?.joinDate ? String(initial.joinDate).slice(0, 10) : "",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setNum = (k, v) => setForm((f) => ({ ...f, [k]: Number(v) || 0 }));
+
+  const submit = (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!form.name.trim()) return setErr("Teacher name is required.");
+    if (!form.email.trim()) return setErr("Email is required.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+      return setErr("Please enter a valid email.");
+    onSave({
+      ...form,
+      name: form.name.trim(),
+      email: form.email.toLowerCase().trim(),
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+
+      <div>
+        <h4 className="text-sm font-bold text-[#004d5a] mb-2">
+          Basic Information
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Full Name *
+            </label>
+            <input
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email *
+            </label>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => set("email", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Phone
+            </label>
+            <input
+              value={form.phone}
+              onChange={(e) => set("phone", e.target.value)}
+              placeholder="+8801XXXXXXXXX"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Gender
+            </label>
+            <select
+              value={form.gender}
+              onChange={(e) => set("gender", e.target.value)}
+              className={inputCls}
+            >
+              <option value="">—</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Designation
+            </label>
+            <input
+              value={form.designation}
+              onChange={(e) => set("designation", e.target.value)}
+              placeholder="e.g. Senior Teacher"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Department *
+            </label>
+            <select
+              value={form.department}
+              onChange={(e) => set("department", e.target.value)}
+              className={inputCls}
+            >
+              {DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Qualification
+            </label>
+            <input
+              value={form.qualification}
+              onChange={(e) => set("qualification", e.target.value)}
+              placeholder="e.g. B.A. Islamic Studies"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Join Date
+            </label>
+            <input
+              type="date"
+              value={form.joinDate}
+              onChange={(e) => set("joinDate", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Status
+            </label>
+            <select
+              value={form.status}
+              onChange={(e) => set("status", e.target.value)}
+              className={inputCls}
+            >
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 className="text-sm font-bold text-[#004d5a] mb-2">Salary</h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Base Salary (৳/month)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.baseSalary}
+              onChange={(e) => setNum("baseSalary", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Per Class Rate (৳)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.perClassRate}
+              onChange={(e) => setNum("perClassRate", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Address
+        </label>
+        <input
+          value={form.address}
+          onChange={(e) => set("address", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Bio / Notes
+        </label>
+        <textarea
+          rows={3}
+          value={form.bio}
+          onChange={(e) => set("bio", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+
+      <div className="flex gap-3 pt-2 border-t border-gray-200">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving
+            ? "Saving..."
+            : initial?._id
+              ? "Update Teacher"
+              : "Add Teacher"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
 // MAIN DASHBOARD
 // ============================================================
 const ManagerDashboard = () => {
@@ -1138,6 +1624,15 @@ const ManagerDashboard = () => {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
+  const [studentDept, setStudentDept] = useState("All");
+  const [teacherDept, setTeacherDept] = useState("All");
+  const [studentModal, setStudentModal] = useState(null);
+  const [teacherModal, setTeacherModal] = useState(null);
+
+  // ✅ Appointments states
+  const [appointments, setAppointments] = useState([]);
+  const [appointmentStatus, setAppointmentStatus] = useState("All");
+  const [appointmentModal, setAppointmentModal] = useState(null);
 
   const flash = (m) => {
     setNotice(m);
@@ -1164,7 +1659,7 @@ const ManagerDashboard = () => {
       setLoading(true);
       setError("");
       try {
-        const [p, s, pay, hist, rep, st, stu, tea, bat, notif, fin, att] =
+        const [p, s, pay, hist, rep, st, stu, tea, bat, notif, fin, att, apt] =
           await Promise.all([
             api("/profile"),
             api("/staff"),
@@ -1178,6 +1673,7 @@ const ManagerDashboard = () => {
             api("/notifications").catch(() => ({ items: [] })),
             api(`/finance/summary?month=${m}`).catch(() => null),
             api("/attendance/summary").catch(() => null),
+            api("/appointments").catch(() => ({ items: [] })),
           ]);
         setProfiles(p);
         setStaff(s.items || []);
@@ -1191,6 +1687,7 @@ const ManagerDashboard = () => {
         setNotifications(notif.items || []);
         setFinance(fin);
         setAttendance(att);
+        setAppointments(apt.items || []);
       } catch (err) {
         handleErr(err);
       } finally {
@@ -1347,6 +1844,153 @@ const ManagerDashboard = () => {
     }
   };
 
+  // ===== STUDENT CRUD =====
+  const saveStudent = async (data) => {
+    setSaving(true);
+    setError("");
+    try {
+      if (studentModal?.data?._id) {
+        const { student: updated } = await api(
+          `/students/${studentModal.data._id}`,
+          { method: "PUT", body: JSON.stringify(data) },
+        );
+        setStudents((prev) =>
+          prev.map((s) => (s._id === updated._id ? updated : s)),
+        );
+        flash("Student updated.");
+      } else {
+        const { student: created } = await api("/students", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setStudents((prev) => [created, ...prev]);
+        flash("Student added.");
+      }
+      setStudentModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteStudent = async (s) => {
+    if (!window.confirm(`Delete "${s.name}"?`)) return;
+    try {
+      await api(`/students/${s._id}`, { method: "DELETE" });
+      setStudents((prev) => prev.filter((x) => x._id !== s._id));
+      flash("Student deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== TEACHER CRUD =====
+  const saveTeacher = async (data) => {
+    setSaving(true);
+    setError("");
+    try {
+      if (teacherModal?.data?._id) {
+        const { teacher: updated } = await api(
+          `/teachers/${teacherModal.data._id}`,
+          { method: "PUT", body: JSON.stringify(data) },
+        );
+        setTeachers((prev) =>
+          prev.map((t) => (t._id === updated._id ? updated : t)),
+        );
+        flash("Teacher updated.");
+      } else {
+        const { teacher: created } = await api("/teachers", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setTeachers((prev) => [created, ...prev]);
+        flash("Teacher added.");
+      }
+      setTeacherModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteTeacher = async (t) => {
+    if (!window.confirm(`Delete teacher "${t.name}"?`)) return;
+    try {
+      await api(`/teachers/${t._id}`, { method: "DELETE" });
+      setTeachers((prev) => prev.filter((x) => x._id !== t._id));
+      flash("Teacher deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== APPOINTMENT =====
+  const updateAppointmentStatus = async (a, status) => {
+    try {
+      const { appointment } = await api(`/appointments/${a._id}`, {
+        method: "PUT",
+        body: JSON.stringify({ status, isRead: true }),
+      });
+      setAppointments((prev) =>
+        prev.map((x) => (x._id === appointment._id ? appointment : x)),
+      );
+      flash(`Status → ${status}`);
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  const markAppointmentRead = async (a) => {
+    if (a.isRead) return;
+    try {
+      const { appointment } = await api(`/appointments/${a._id}`, {
+        method: "PUT",
+        body: JSON.stringify({ isRead: true }),
+      });
+      setAppointments((prev) =>
+        prev.map((x) => (x._id === appointment._id ? appointment : x)),
+      );
+    } catch {
+      /* silent */
+    }
+  };
+
+  const deleteAppointment = async (a) => {
+    if (!window.confirm(`Delete appointment from "${a.fullName}"?`)) return;
+    try {
+      await api(`/appointments/${a._id}`, { method: "DELETE" });
+      setAppointments((prev) => prev.filter((x) => x._id !== a._id));
+      flash("Appointment deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  const filteredAppointments =
+    appointmentStatus === "All"
+      ? appointments
+      : appointments.filter((a) => a.status === appointmentStatus);
+
+  const filteredStudents =
+    studentDept === "All"
+      ? students
+      : students.filter(
+          (s) =>
+            String(s.department || "").toLowerCase() ===
+            studentDept.toLowerCase(),
+        );
+
+  const filteredTeachers =
+    teacherDept === "All"
+      ? teachers
+      : teachers.filter(
+          (t) =>
+            String(t.department || "").toLowerCase() ===
+            teacherDept.toLowerCase(),
+        );
+
   const go = (k) => {
     setTab(k);
     setMenuOpen(false);
@@ -1471,6 +2115,7 @@ const ManagerDashboard = () => {
                 <Stat label="Active Staff" value={activeStaff.length} />
                 <Stat label="Students" value={students.length} />
                 <Stat label="Teachers" value={teachers.length} />
+                <Stat label="Appointments" value={appointments.length} />
                 <Stat label="Monthly Payroll" value={taka(monthTotal)} />
                 <Stat
                   label="Paid"
@@ -1487,11 +2132,6 @@ const ManagerDashboard = () => {
                   value={taka(finance?.income?.total)}
                   tone="text-green-700"
                 />
-                <Stat
-                  label="Student Due"
-                  value={taka(finance?.studentDue)}
-                  tone="text-red-700"
-                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1506,15 +2146,13 @@ const ManagerDashboard = () => {
                   </p>
                 </button>
                 <button
-                  onClick={() => go("payroll")}
+                  onClick={() => go("appointments")}
                   className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
                 >
-                  <div className="text-2xl mb-2">💰</div>
-                  <p className="font-semibold text-[#004d5a]">
-                    Process Payroll
-                  </p>
+                  <div className="text-2xl mb-2">📅</div>
+                  <p className="font-semibold text-[#004d5a]">Appointments</p>
                   <p className="text-sm text-gray-500 mt-1">
-                    {monthPay.length} records this month
+                    {appointments.filter((a) => !a.isRead).length} unread
                   </p>
                 </button>
                 <button
@@ -1535,27 +2173,60 @@ const ManagerDashboard = () => {
           {tab === "students" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Total Students" value={students.length} />
+                <Stat label="Total Students" value={filteredStudents.length} />
                 <Stat
                   label="Active"
-                  value={students.filter((s) => s.status === "Active").length}
+                  value={
+                    filteredStudents.filter((s) => s.status === "Active").length
+                  }
                   tone="text-green-700"
                 />
                 <Stat
                   label="With Due"
                   value={
-                    students.filter((s) => Number(s.dueAmount || 0) > 0).length
+                    filteredStudents.filter((s) => Number(s.dueAmount || 0) > 0)
+                      .length
                   }
                   tone="text-amber-700"
                 />
                 <Stat
                   label="Total Due"
                   value={taka(
-                    students.reduce((a, s) => a + Number(s.dueAmount || 0), 0),
+                    filteredStudents.reduce(
+                      (a, s) => a + Number(s.dueAmount || 0),
+                      0,
+                    ),
                   )}
                   tone="text-red-700"
                 />
               </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
+                <div className="flex-1 max-w-xs">
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Filter by Department
+                  </label>
+                  <select
+                    value={studentDept}
+                    onChange={(e) => setStudentDept(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All Departments</option>
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  onClick={() => setStudentModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Student
+                </button>
+              </div>
+
               <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-600 text-left">
@@ -1573,20 +2244,21 @@ const ManagerDashboard = () => {
                         Due
                       </th>
                       <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {students.length === 0 ? (
+                    {filteredStudents.length === 0 ? (
                       <tr>
                         <td
-                          colSpan="7"
+                          colSpan="8"
                           className="px-4 py-10 text-center text-gray-500"
                         >
-                          No students yet.
+                          No students in this department.
                         </td>
                       </tr>
                     ) : (
-                      students.map((s) => (
+                      filteredStudents.map((s) => (
                         <tr
                           key={s._id || s.studentId}
                           className="hover:bg-gray-50"
@@ -1617,6 +2289,20 @@ const ManagerDashboard = () => {
                           <td className="px-4 py-3">
                             <Badge status={s.status || "Active"} />
                           </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => setStudentModal({ data: s })}
+                              className="text-[#004d5a] font-semibold hover:underline mr-3"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deleteStudent(s)}
+                              className="text-red-600 font-semibold hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
                         </tr>
                       ))
                     )}
@@ -1629,21 +2315,52 @@ const ManagerDashboard = () => {
           {/* ===== TEACHERS ===== */}
           {tab === "teachers" && (
             <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
+                <div className="flex-1 max-w-xs">
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Filter by Department
+                  </label>
+                  <select
+                    value={teacherDept}
+                    onChange={(e) => setTeacherDept(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All Departments</option>
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  onClick={() => setTeacherModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Teacher
+                </button>
+              </div>
+
               <p className="text-sm text-gray-600">
-                {teachers.length} teachers
+                {filteredTeachers.length} teacher(s)
               </p>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {teachers.length === 0 ? (
+                {filteredTeachers.length === 0 ? (
                   <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                    No teachers yet.
+                    No teachers in this department.
                   </div>
                 ) : (
-                  teachers.map((t) => (
+                  filteredTeachers.map((t) => (
                     <div
                       key={t._id || t.id}
                       className="bg-white border border-gray-200 rounded-xl p-4 flex gap-3"
                     >
-                      <Avatar name={t.name} photo={t.photo} size="w-12 h-12" />
+                      <Avatar
+                        name={t.name}
+                        photo={t.photo || t.profileImage}
+                        size="w-12 h-12"
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-gray-900 truncate">
                           {t.name}
@@ -1657,6 +2374,20 @@ const ManagerDashboard = () => {
                         <p className="text-xs text-[#006b7a] mt-1">
                           {t.department || "—"}
                         </p>
+                        <div className="mt-2 flex gap-3">
+                          <button
+                            onClick={() => setTeacherModal({ data: t })}
+                            className="text-[#004d5a] text-xs font-semibold hover:underline"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => deleteTeacher(t)}
+                            className="text-red-600 text-xs font-semibold hover:underline"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))
@@ -1713,6 +2444,152 @@ const ManagerDashboard = () => {
                           </td>
                           <td className="px-4 py-3">
                             <Badge status={b.status || "Active"} />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ===== APPOINTMENTS ===== */}
+          {tab === "appointments" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Stat label="Total" value={appointments.length} />
+                <Stat
+                  label="Pending"
+                  value={
+                    appointments.filter((a) => a.status === "Pending").length
+                  }
+                  tone="text-amber-700"
+                />
+                <Stat
+                  label="Scheduled"
+                  value={
+                    appointments.filter((a) => a.status === "Scheduled").length
+                  }
+                  tone="text-blue-700"
+                />
+                <Stat
+                  label="Unread"
+                  value={appointments.filter((a) => !a.isRead).length}
+                  tone="text-red-700"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
+                <div className="flex-1 max-w-xs">
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Filter by Status
+                  </label>
+                  <select
+                    value={appointmentStatus}
+                    onChange={(e) => setAppointmentStatus(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Contacted">Contacted</option>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+                <button onClick={() => loadAll(month)} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+              </div>
+
+              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600 text-left">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Name</th>
+                      <th className="px-4 py-3 font-semibold">Contact</th>
+                      <th className="px-4 py-3 font-semibold">Service</th>
+                      <th className="px-4 py-3 font-semibold">Subject</th>
+                      <th className="px-4 py-3 font-semibold">Received</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {filteredAppointments.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="7"
+                          className="px-4 py-10 text-center text-gray-500"
+                        >
+                          No appointments yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAppointments.map((a) => (
+                        <tr
+                          key={a._id}
+                          className={
+                            a.isRead
+                              ? "hover:bg-gray-50"
+                              : "bg-amber-50/40 hover:bg-amber-50"
+                          }
+                        >
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              {!a.isRead && (
+                                <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
+                              )}
+                              <span className="font-semibold text-gray-900">
+                                {a.fullName || a.firstName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600">
+                            <p>{a.phone}</p>
+                            <p className="text-xs text-gray-500">{a.email}</p>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600">
+                            {a.service || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-gray-600">
+                            {a.subject || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-gray-500">
+                            {fmtDate(a.createdAt)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <select
+                              value={a.status}
+                              onChange={(e) =>
+                                updateAppointmentStatus(a, e.target.value)
+                              }
+                              className="text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
+                            >
+                              <option value="Pending">Pending</option>
+                              <option value="Contacted">Contacted</option>
+                              <option value="Scheduled">Scheduled</option>
+                              <option value="Completed">Completed</option>
+                              <option value="Cancelled">Cancelled</option>
+                            </select>
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => {
+                                markAppointmentRead(a);
+                                setAppointmentModal({ data: a });
+                              }}
+                              className="text-[#004d5a] font-semibold hover:underline mr-3"
+                            >
+                              View
+                            </button>
+                            <button
+                              onClick={() => deleteAppointment(a)}
+                              className="text-red-600 font-semibold hover:underline"
+                            >
+                              Delete
+                            </button>
                           </td>
                         </tr>
                       ))
@@ -2173,6 +3050,7 @@ const ManagerDashboard = () => {
         </main>
       </div>
 
+      {/* ===== MODALS ===== */}
       <Modal
         open={modal?.type === "staff-form"}
         onClose={() => setModal(null)}
@@ -2200,6 +3078,105 @@ const ManagerDashboard = () => {
             onClose={() => setModal(null)}
             saving={saving}
           />
+        )}
+      </Modal>
+
+      <Modal
+        open={!!studentModal}
+        onClose={() => setStudentModal(null)}
+        title={studentModal?.data?._id ? "Edit Student" : "Add New Student"}
+      >
+        <StudentFormModal
+          initial={studentModal?.data}
+          onSave={saveStudent}
+          onCancel={() => setStudentModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!teacherModal}
+        onClose={() => setTeacherModal(null)}
+        title={teacherModal?.data?._id ? "Edit Teacher" : "Add New Teacher"}
+      >
+        <TeacherFormModal
+          initial={teacherModal?.data}
+          onSave={saveTeacher}
+          onCancel={() => setTeacherModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!appointmentModal}
+        onClose={() => setAppointmentModal(null)}
+        title="Appointment Details"
+      >
+        {appointmentModal?.data && (
+          <div className="space-y-4">
+            <div className="bg-[#004d5a] text-white rounded-xl p-4">
+              <h3 className="text-lg font-bold">
+                {appointmentModal.data.fullName}
+              </h3>
+              <p className="text-sm opacity-90">
+                {appointmentModal.data.service || "General Consultation"}
+              </p>
+            </div>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                ["Phone", appointmentModal.data.phone],
+                ["Email", appointmentModal.data.email],
+                ["Service", appointmentModal.data.service || "—"],
+                ["Subject", appointmentModal.data.subject || "—"],
+                ["Status", appointmentModal.data.status],
+                ["Received", fmtDate(appointmentModal.data.createdAt)],
+              ].map(([k, v]) => (
+                <div key={k} className="border-b border-gray-100 pb-2">
+                  <dt className="text-xs text-gray-500">{k}</dt>
+                  <dd className="font-medium text-gray-900 break-words">{v}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {appointmentModal.data.message && (
+              <div>
+                <p className="text-xs text-gray-500 mb-1">Message</p>
+                <p className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-gray-700 whitespace-pre-wrap">
+                  {appointmentModal.data.message}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-2 border-t">
+              <a
+                href={`tel:${appointmentModal.data.phone}`}
+                className={btnOutline}
+              >
+                📞 Call
+              </a>
+              <a
+                href={`mailto:${appointmentModal.data.email}`}
+                className={btnOutline}
+              >
+                ✉ Email
+              </a>
+              <a
+                href={`https://wa.me/${appointmentModal.data.phone.replace(/[^0-9]/g, "")}`}
+                target="_blank"
+                rel="noreferrer"
+                className={btnOutline}
+              >
+                💬 WhatsApp
+              </a>
+              <button
+                onClick={() => setAppointmentModal(null)}
+                className={btnPrimary}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         )}
       </Modal>
     </div>
