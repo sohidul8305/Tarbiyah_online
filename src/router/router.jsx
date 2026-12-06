@@ -247,15 +247,7 @@ export const router = createBrowserRouter([
         path: "/academicampus",
         element: <Academicampus></Academicampus>,
       },
-      // Manager
-      {
-        path: "/manager-login",
-        element: <ManagerLogin />,
-      },
-      {
-        path: "/manager-dashboard",
-        element: <ManagerDashboard />,
-      },
+      ,
     ],
   },
 
@@ -645,6 +637,15 @@ export const router = createBrowserRouter([
         <AdminDashboard />
       </PrivateRoute>
     ),
+  },
+
+  {
+    path: "/manager-login",
+    element: <ManagerLogin />,
+  },
+  {
+    path: "/manager-dashboard",
+    element: <ManagerDashboard />,
   },
 
   // ==========================================

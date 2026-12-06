@@ -19,7 +19,10 @@ async function uploadImageToImgBB(file) {
   formData.append("image", file);
   const res = await fetch(
     `https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`,
-    { method: "POST", body: formData },
+    {
+      method: "POST",
+      body: formData,
+    },
   );
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
   const data = await res.json();
@@ -111,9 +114,9 @@ const payrollCalc = (p) => {
 };
 
 const staffTypeLabel = (s) => {
-  if (!s) return "-";
-  if (s.type === "other") return s.customType || "Other";
-  return s.type.charAt(0).toUpperCase() + s.type.slice(1);
+  if (!s || !s.type) return "-";
+  const t = String(s.type);
+  return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
 const DEPARTMENTS = ["Quran Studies", "Elders", "Diploma", "Alimiya"];
@@ -144,7 +147,14 @@ const MENU = [
   { key: "students", label: "Students" },
   { key: "teachers", label: "Teachers" },
   { key: "batches", label: "Batches & Courses" },
-  { key: "appointments", label: "Appointments" }, // ✅ space removed
+  { key: "appointments", label: "Appointments" },
+  { key: "attendance", label: "Attendance" },
+  { key: "leaves", label: "Leave Management" },
+  { key: "performance", label: "Performance" },
+  { key: "recruitment", label: "Recruitment" },
+  { key: "training", label: "Training" },
+  { key: "documents", label: "Documents" },
+  { key: "announcements", label: "Announcements" },
   { key: "finance", label: "Finance" },
   { key: "staff", label: "Staff Directory" },
   { key: "payroll", label: "Payroll" },
@@ -293,8 +303,7 @@ const PhotoUploader = ({ name, photo, onChange }) => {
 
 // ===== staff form =====
 const EMPTY_STAFF = {
-  type: "teacher",
-  customType: "",
+  type: "Teacher",
   name: "",
   designation: "",
   department: "Quran Studies",
@@ -319,19 +328,32 @@ const EMPTY_STAFF = {
     medical: 0,
     otherAllowance: 0,
   },
-  bank: { accountName: "", accountNumber: "", bankName: "", branch: "" },
+  bank: {
+    accountName: "",
+    accountNumber: "",
+    bankName: "",
+    branch: "",
+    routingNumber: "",
+  },
   photo: "",
 };
 
 const StaffForm = ({ initial, onSave, onCancel, saving }) => {
-  const [form, setForm] = useState(() => ({
-    ...EMPTY_STAFF,
-    ...(initial || {}),
-    salary: { ...EMPTY_STAFF.salary, ...(initial?.salary || {}) },
-    bank: { ...EMPTY_STAFF.bank, ...(initial?.bank || {}) },
-    joinDate: initial?.joinDate ? String(initial.joinDate).slice(0, 10) : "",
-    dob: initial?.dob ? String(initial.dob).slice(0, 10) : "",
-  }));
+  const [form, setForm] = useState(() => {
+    const base = { ...EMPTY_STAFF, ...(initial || {}) };
+    const rawType = String(base.type || "Teacher");
+    let niceType = rawType.charAt(0).toUpperCase() + rawType.slice(1);
+    if (niceType.toLowerCase() === "other" && base.customType)
+      niceType = base.customType;
+    base.type = niceType;
+    return {
+      ...base,
+      salary: { ...EMPTY_STAFF.salary, ...(initial?.salary || {}) },
+      bank: { ...EMPTY_STAFF.bank, ...(initial?.bank || {}) },
+      joinDate: initial?.joinDate ? String(initial.joinDate).slice(0, 10) : "",
+      dob: initial?.dob ? String(initial.dob).slice(0, 10) : "",
+    };
+  });
   const [err, setErr] = useState("");
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setSal = (k, v) =>
@@ -339,19 +361,30 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
   const setBank = (k, v) =>
     setForm((f) => ({ ...f, bank: { ...f.bank, [k]: v } }));
 
+  const designationSuggestions = [
+    ...(DESIGNATIONS.teacher || []),
+    ...(DESIGNATIONS.employee || []),
+    "Volunteer",
+    "Intern",
+    "Consultant",
+    "Guest Teacher",
+  ];
+
   const submit = (e) => {
     e.preventDefault();
     setErr("");
     if (!form.name.trim()) return setErr("Full name is required.");
-    if (form.type === "other" && !form.customType.trim())
-      return setErr("Please specify the custom staff type.");
+    if (!String(form.type || "").trim())
+      return setErr("Staff type is required.");
     if (!form.designation.trim()) return setErr("Designation is required.");
     if (form.salary.basic <= 0)
       return setErr("Basic salary must be greater than 0.");
     onSave({
       ...form,
       name: form.name.trim(),
-      customType: form.type === "other" ? form.customType.trim() : "",
+      type: String(form.type).trim(),
+      designation: String(form.designation).trim(),
+      department: String(form.department || "").trim(),
       experienceYears: Number(form.experienceYears) || 0,
     });
   };
@@ -382,23 +415,22 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Staff Type *
             </label>
-            <select
+            <input
+              list="staff-type-list"
               value={form.type}
               onChange={(e) => set("type", e.target.value)}
+              placeholder="e.g. Teacher, Employee, Volunteer"
               className={inputCls}
-            >
-              <option value="teacher">Teacher</option>
-              <option value="employee">Employee</option>
-              <option value="other">Other (specify)</option>
-            </select>
-            {form.type === "other" && (
-              <input
-                value={form.customType}
-                onChange={(e) => set("customType", e.target.value)}
-                placeholder="e.g. Volunteer, Intern"
-                className={inputCls + " mt-2"}
-              />
-            )}
+            />
+            <datalist id="staff-type-list">
+              <option value="Teacher" />
+              <option value="Employee" />
+              <option value="Volunteer" />
+              <option value="Intern" />
+              <option value="Consultant" />
+              <option value="Guest Teacher" />
+              <option value="Other" />
+            </datalist>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -422,7 +454,7 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
               className={inputCls}
             />
             <datalist id="designation-list">
-              {(DESIGNATIONS[form.type] || []).map((d) => (
+              {designationSuggestions.map((d) => (
                 <option key={d} value={d} />
               ))}
             </datalist>
@@ -431,17 +463,21 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Department
             </label>
-            <select
+            <input
+              list="department-list"
               value={form.department}
               onChange={(e) => set("department", e.target.value)}
+              placeholder="e.g. Quran Studies"
               className={inputCls}
-            >
+            />
+            <datalist id="department-list">
               {DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
+                <option key={d} value={d} />
               ))}
-            </select>
+              <option value="Administration" />
+              <option value="Accounts" />
+              <option value="Support" />
+            </datalist>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -654,13 +690,14 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
             ["accountNumber", "Account Number"],
             ["bankName", "Bank Name"],
             ["branch", "Branch"],
+            ["routingNumber", "Routing Number"],
           ].map(([k, l]) => (
             <div key={k}>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {l}
               </label>
               <input
-                value={form.bank[k]}
+                value={form.bank[k] || ""}
                 onChange={(e) => setBank(k, e.target.value)}
                 className={inputCls}
               />
@@ -1595,6 +1632,862 @@ const TeacherFormModal = ({ initial, onSave, onCancel, saving }) => {
 };
 
 // ============================================================
+// HRM: LEAVE FORM
+// ============================================================
+const LeaveFormModal = ({ initial, staff, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    staffId: initial?.staffId || "",
+    staffName: initial?.staffName || "",
+    leaveType: initial?.leaveType || "Casual",
+    fromDate: initial?.fromDate ? String(initial.fromDate).slice(0, 10) : "",
+    toDate: initial?.toDate ? String(initial.toDate).slice(0, 10) : "",
+    reason: initial?.reason || "",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.staffId) return setErr("Select a staff member");
+    if (!form.fromDate || !form.toDate) return setErr("Dates required");
+    if (new Date(form.toDate) < new Date(form.fromDate))
+      return setErr("End date must be after start date");
+    const staffMember = staff.find((s) => s._id === form.staffId);
+    onSave({ ...form, staffName: staffMember?.name || "" });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Staff *
+        </label>
+        <select
+          value={form.staffId}
+          onChange={(e) => set("staffId", e.target.value)}
+          className={inputCls}
+        >
+          <option value="">— Select Staff —</option>
+          {staff
+            .filter((s) => s.status === "Active")
+            .map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name} ({s.designation})
+              </option>
+            ))}
+        </select>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Leave Type
+        </label>
+        <select
+          value={form.leaveType}
+          onChange={(e) => set("leaveType", e.target.value)}
+          className={inputCls}
+        >
+          <option value="Casual">Casual</option>
+          <option value="Sick">Sick</option>
+          <option value="Annual">Annual</option>
+          <option value="Emergency">Emergency</option>
+          <option value="Unpaid">Unpaid</option>
+          <option value="Maternity">Maternity</option>
+          <option value="Paternity">Paternity</option>
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            From *
+          </label>
+          <input
+            type="date"
+            value={form.fromDate}
+            onChange={(e) => set("fromDate", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            To *
+          </label>
+          <input
+            type="date"
+            value={form.toDate}
+            onChange={(e) => set("toDate", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Reason
+        </label>
+        <textarea
+          rows={3}
+          value={form.reason}
+          onChange={(e) => set("reason", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// HRM: PERFORMANCE FORM
+// ============================================================
+const PerformanceFormModal = ({ initial, staff, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    staffId: initial?.staffId || "",
+    staffName: initial?.staffName || "",
+    period:
+      initial?.period ||
+      `${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`,
+    scores: initial?.scores || {
+      studentProgress: 0,
+      classQuality: 0,
+      attendance: 0,
+      punctuality: 0,
+      professionalDev: 0,
+    },
+    strengths: initial?.strengths || "",
+    improvements: initial?.improvements || "",
+    notes: initial?.notes || "",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setScore = (k, v) =>
+    setForm((f) => ({ ...f, scores: { ...f.scores, [k]: Number(v) || 0 } }));
+
+  const KPI = [
+    ["studentProgress", "Student Progress", 30],
+    ["classQuality", "Class Quality", 25],
+    ["attendance", "Attendance", 20],
+    ["punctuality", "Punctuality", 15],
+    ["professionalDev", "Professional Dev", 10],
+  ];
+
+  const calcOverall = () => {
+    let total = 0,
+      weighted = 0;
+    KPI.forEach(([k, , w]) => {
+      total += w;
+      weighted += w * (Number(form.scores[k]) || 0);
+    });
+    return total > 0 ? Math.round((weighted / total) * 100) / 100 : 0;
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.staffId) return setErr("Select staff");
+    if (!form.period) return setErr("Period required");
+    const staffMember = staff.find((s) => s._id === form.staffId);
+    onSave({ ...form, staffName: staffMember?.name || "" });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Staff *
+          </label>
+          <select
+            value={form.staffId}
+            onChange={(e) => set("staffId", e.target.value)}
+            className={inputCls}
+          >
+            <option value="">— Select —</option>
+            {staff
+              .filter((s) => s.status === "Active")
+              .map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name}
+                </option>
+              ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Period *
+          </label>
+          <input
+            value={form.period}
+            onChange={(e) => set("period", e.target.value)}
+            placeholder="2025-Q1"
+            className={inputCls}
+          />
+        </div>
+      </div>
+      <div>
+        <h4 className="text-sm font-bold text-[#004d5a] mb-2">
+          KPI Scores (0–100)
+        </h4>
+        <div className="space-y-2">
+          {KPI.map(([key, label, weight]) => (
+            <div key={key} className="flex items-center gap-3">
+              <span className="text-sm text-gray-600 flex-1">
+                {label}{" "}
+                <span className="text-xs text-gray-400">({weight}%)</span>
+              </span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={form.scores[key]}
+                onChange={(e) => setScore(key, e.target.value)}
+                className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-sm text-right"
+              />
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 bg-[#004d5a]/5 rounded-lg px-4 py-2 flex justify-between">
+          <span className="text-sm font-semibold text-gray-700">
+            Overall Score
+          </span>
+          <span className="font-bold text-[#004d5a]">{calcOverall()}%</span>
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Strengths
+        </label>
+        <textarea
+          rows={2}
+          value={form.strengths}
+          onChange={(e) => set("strengths", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Areas for Improvement
+        </label>
+        <textarea
+          rows={2}
+          value={form.improvements}
+          onChange={(e) => set("improvements", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save Review"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// HRM: JOB FORM
+// ============================================================
+const JobFormModal = ({ initial, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    title: initial?.title || "",
+    department: initial?.department || "Quran Studies",
+    type: initial?.type || "Full-time",
+    location: initial?.location || "",
+    salary: initial?.salary || "",
+    description: initial?.description || "",
+    requirements: initial?.requirements || "",
+    status: initial?.status || "Open",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) return setErr("Title required");
+    onSave(form);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium mb-1">Job Title *</label>
+          <input
+            value={form.title}
+            onChange={(e) => set("title", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Department</label>
+          <input
+            list="dept-list-jobs"
+            value={form.department}
+            onChange={(e) => set("department", e.target.value)}
+            className={inputCls}
+          />
+          <datalist id="dept-list-jobs">
+            {DEPARTMENTS.map((d) => (
+              <option key={d} value={d} />
+            ))}
+          </datalist>
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Type</label>
+          <select
+            value={form.type}
+            onChange={(e) => set("type", e.target.value)}
+            className={inputCls}
+          >
+            <option>Full-time</option>
+            <option>Part-time</option>
+            <option>Contract</option>
+            <option>Freelance</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Location</label>
+          <input
+            value={form.location}
+            onChange={(e) => set("location", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Salary Range</label>
+          <input
+            value={form.salary}
+            onChange={(e) => set("salary", e.target.value)}
+            placeholder="e.g. 20k-30k"
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Status</label>
+          <select
+            value={form.status}
+            onChange={(e) => set("status", e.target.value)}
+            className={inputCls}
+          >
+            <option>Open</option>
+            <option>On Hold</option>
+            <option>Closed</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">Description</label>
+        <textarea
+          rows={3}
+          value={form.description}
+          onChange={(e) => set("description", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">Requirements</label>
+        <textarea
+          rows={2}
+          value={form.requirements}
+          onChange={(e) => set("requirements", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// HRM: APPLICANT FORM
+// ============================================================
+const ApplicantFormModal = ({ initial, jobs, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    jobId: initial?.jobId || "",
+    jobTitle: initial?.jobTitle || "",
+    name: initial?.name || "",
+    email: initial?.email || "",
+    phone: initial?.phone || "",
+    resumeUrl: initial?.resumeUrl || "",
+    coverLetter: initial?.coverLetter || "",
+    stage: initial?.stage || "Applied",
+    status: initial?.status || "Active",
+    interviewDate: initial?.interviewDate
+      ? String(initial.interviewDate).slice(0, 10)
+      : "",
+    notes: initial?.notes || "",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) return setErr("Name required");
+    if (!form.jobId) return setErr("Job required");
+    const job = jobs.find((j) => j._id === form.jobId);
+    onSave({ ...form, jobTitle: job?.title || "" });
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div>
+        <label className="block text-sm font-medium mb-1">
+          Applied For Job *
+        </label>
+        <select
+          value={form.jobId}
+          onChange={(e) => set("jobId", e.target.value)}
+          className={inputCls}
+        >
+          <option value="">— Select —</option>
+          {jobs.map((j) => (
+            <option key={j._id} value={j._id}>
+              {j.title} — {j.department}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium mb-1">Full Name *</label>
+          <input
+            value={form.name}
+            onChange={(e) => set("name", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Email</label>
+          <input
+            type="email"
+            value={form.email}
+            onChange={(e) => set("email", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Phone</label>
+          <input
+            value={form.phone}
+            onChange={(e) => set("phone", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Resume URL</label>
+          <input
+            value={form.resumeUrl}
+            onChange={(e) => set("resumeUrl", e.target.value)}
+            placeholder="https://..."
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Stage</label>
+          <select
+            value={form.stage}
+            onChange={(e) => set("stage", e.target.value)}
+            className={inputCls}
+          >
+            <option>Applied</option>
+            <option>Screening</option>
+            <option>Interview</option>
+            <option>Offer</option>
+            <option>Hired</option>
+            <option>Rejected</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Interview Date
+          </label>
+          <input
+            type="date"
+            value={form.interviewDate}
+            onChange={(e) => set("interviewDate", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">
+          Cover Letter / Notes
+        </label>
+        <textarea
+          rows={3}
+          value={form.coverLetter}
+          onChange={(e) => set("coverLetter", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// HRM: TRAINING FORM
+// ============================================================
+const TrainingFormModal = ({ initial, staff, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    title: initial?.title || "",
+    description: initial?.description || "",
+    trainer: initial?.trainer || "",
+    date: initial?.date ? String(initial.date).slice(0, 10) : "",
+    duration: initial?.duration || "",
+    location: initial?.location || "",
+    participants: initial?.participants || [],
+    status: initial?.status || "Scheduled",
+    notes: initial?.notes || "",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const toggleParticipant = (id) => {
+    setForm((f) => ({
+      ...f,
+      participants: f.participants.includes(id)
+        ? f.participants.filter((p) => p !== id)
+        : [...f.participants, id],
+    }));
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) return setErr("Title required");
+    onSave(form);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2">
+          <label className="block text-sm font-medium mb-1">Title *</label>
+          <input
+            value={form.title}
+            onChange={(e) => set("title", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Trainer</label>
+          <input
+            value={form.trainer}
+            onChange={(e) => set("trainer", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Date</label>
+          <input
+            type="date"
+            value={form.date}
+            onChange={(e) => set("date", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Duration</label>
+          <input
+            value={form.duration}
+            onChange={(e) => set("duration", e.target.value)}
+            placeholder="e.g. 2 hours"
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Location</label>
+          <input
+            value={form.location}
+            onChange={(e) => set("location", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div className="col-span-2">
+          <label className="block text-sm font-medium mb-1">Status</label>
+          <select
+            value={form.status}
+            onChange={(e) => set("status", e.target.value)}
+            className={inputCls}
+          >
+            <option>Scheduled</option>
+            <option>Ongoing</option>
+            <option>Completed</option>
+            <option>Cancelled</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">
+          Participants ({form.participants.length})
+        </label>
+        <div className="max-h-40 overflow-y-auto border border-gray-200 rounded-lg p-2 space-y-1">
+          {staff
+            .filter((s) => s.status === "Active")
+            .map((s) => (
+              <label
+                key={s._id}
+                className="flex items-center gap-2 text-sm cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={form.participants.includes(s._id)}
+                  onChange={() => toggleParticipant(s._id)}
+                  className="accent-[#004d5a]"
+                />
+                {s.name}{" "}
+                <span className="text-xs text-gray-400">({s.designation})</span>
+              </label>
+            ))}
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">Description</label>
+        <textarea
+          rows={2}
+          value={form.description}
+          onChange={(e) => set("description", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// HRM: DOCUMENT FORM
+// ============================================================
+const DocumentFormModal = ({ staff, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    staffId: "",
+    staffName: "",
+    title: "",
+    type: "Contract",
+    fileUrl: "",
+    notes: "",
+    expiryDate: "",
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.staffId) return setErr("Staff required");
+    if (!form.title.trim()) return setErr("Title required");
+    const staffMember = staff.find((s) => s._id === form.staffId);
+    onSave({ ...form, staffName: staffMember?.name || "" });
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div>
+        <label className="block text-sm font-medium mb-1">Staff *</label>
+        <select
+          value={form.staffId}
+          onChange={(e) => set("staffId", e.target.value)}
+          className={inputCls}
+        >
+          <option value="">— Select —</option>
+          {staff.map((s) => (
+            <option key={s._id} value={s._id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium mb-1">Title *</label>
+          <input
+            value={form.title}
+            onChange={(e) => set("title", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Type</label>
+          <select
+            value={form.type}
+            onChange={(e) => set("type", e.target.value)}
+            className={inputCls}
+          >
+            <option>Contract</option>
+            <option>Certificate</option>
+            <option>ID</option>
+            <option>Resume</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div className="col-span-2">
+          <label className="block text-sm font-medium mb-1">File URL</label>
+          <input
+            value={form.fileUrl}
+            onChange={(e) => set("fileUrl", e.target.value)}
+            placeholder="https://..."
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Expiry Date</label>
+          <input
+            type="date"
+            value={form.expiryDate}
+            onChange={(e) => set("expiryDate", e.target.value)}
+            className={inputCls}
+          />
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">Notes</label>
+        <textarea
+          rows={2}
+          value={form.notes}
+          onChange={(e) => set("notes", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
+// HRM: ANNOUNCEMENT FORM
+// ============================================================
+const AnnouncementFormModal = ({ initial, onSave, onCancel, saving }) => {
+  const [form, setForm] = useState(() => ({
+    title: initial?.title || "",
+    message: initial?.message || "",
+    priority: initial?.priority || "Normal",
+    pinned: initial?.pinned || false,
+  }));
+  const [err, setErr] = useState("");
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.message.trim())
+      return setErr("Title and message required");
+    onSave(form);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <div>
+        <label className="block text-sm font-medium mb-1">Title *</label>
+        <input
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium mb-1">Priority</label>
+          <select
+            value={form.priority}
+            onChange={(e) => set("priority", e.target.value)}
+            className={inputCls}
+          >
+            <option>Low</option>
+            <option>Normal</option>
+            <option>High</option>
+            <option>Urgent</option>
+          </select>
+        </div>
+        <div className="flex items-end pb-2">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.pinned}
+              onChange={(e) => set("pinned", e.target.checked)}
+              className="accent-[#004d5a]"
+            />
+            <span className="text-sm">Pin to top</span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1">Message *</label>
+        <textarea
+          rows={5}
+          value={form.message}
+          onChange={(e) => set("message", e.target.value)}
+          className={inputCls}
+        />
+      </div>
+      <div className="flex gap-3 pt-2 border-t">
+        <button type="submit" disabled={saving} className={btnPrimary}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+};
+
+// ============================================================
 // MAIN DASHBOARD
 // ============================================================
 const ManagerDashboard = () => {
@@ -1629,10 +2522,29 @@ const ManagerDashboard = () => {
   const [studentModal, setStudentModal] = useState(null);
   const [teacherModal, setTeacherModal] = useState(null);
 
-  // ✅ Appointments states
   const [appointments, setAppointments] = useState([]);
   const [appointmentStatus, setAppointmentStatus] = useState("All");
   const [appointmentModal, setAppointmentModal] = useState(null);
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [attendanceDate, setAttendanceDate] = useState(
+    new Date().toISOString().slice(0, 10),
+  );
+  const [leaves, setLeaves] = useState([]);
+  const [leaveStatus, setLeaveStatus] = useState("All");
+  const [leaveModal, setLeaveModal] = useState(null);
+  const [performance, setPerformance] = useState([]);
+  const [performanceModal, setPerformanceModal] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [applicants, setApplicants] = useState([]);
+  const [jobModal, setJobModal] = useState(null);
+  const [applicantModal, setApplicantModal] = useState(null);
+  const [recruitmentTab, setRecruitmentTab] = useState("jobs");
+  const [trainings, setTrainings] = useState([]);
+  const [trainingModal, setTrainingModal] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [documentModal, setDocumentModal] = useState(null);
+  const [announcements, setAnnouncements] = useState([]);
+  const [announcementModal, setAnnouncementModal] = useState(null);
 
   const flash = (m) => {
     setNotice(m);
@@ -1651,7 +2563,7 @@ const ManagerDashboard = () => {
 
   const logout = useCallback(() => {
     clearToken();
-    navigate("/manager-login", { replace: true });
+    navigate("/", { replace: true });
   }, [navigate]);
 
   const loadAll = useCallback(
@@ -1659,22 +2571,53 @@ const ManagerDashboard = () => {
       setLoading(true);
       setError("");
       try {
-        const [p, s, pay, hist, rep, st, stu, tea, bat, notif, fin, att, apt] =
-          await Promise.all([
-            api("/profile"),
-            api("/staff"),
-            api(`/payroll?month=${m}`),
-            api("/history"),
-            api(`/reports?year=${m.slice(0, 4)}`),
-            api("/settings").catch(() => null),
-            api("/students").catch(() => ({ items: [] })),
-            api("/teachers").catch(() => ({ items: [] })),
-            api("/batches").catch(() => ({ items: [] })),
-            api("/notifications").catch(() => ({ items: [] })),
-            api(`/finance/summary?month=${m}`).catch(() => null),
-            api("/attendance/summary").catch(() => null),
-            api("/appointments").catch(() => ({ items: [] })),
-          ]);
+        const [
+          p,
+          s,
+          pay,
+          hist,
+          rep,
+          st,
+          stu,
+          tea,
+          bat,
+          notif,
+          fin,
+          att,
+          apt,
+          attRecords,
+          lv,
+          perf,
+          jb,
+          appl,
+          trn,
+          docs,
+          anns,
+        ] = await Promise.all([
+          api("/profile"),
+          api("/staff"),
+          api(`/payroll?month=${m}`),
+          api("/history"),
+          api(`/reports?year=${m.slice(0, 4)}`),
+          api("/settings").catch(() => null),
+          api("/students").catch(() => ({ items: [] })),
+          api("/teachers").catch(() => ({ items: [] })),
+          api("/batches").catch(() => ({ items: [] })),
+          api("/notifications").catch(() => ({ items: [] })),
+          api(`/finance/summary?month=${m}`).catch(() => null),
+          api("/attendance/summary").catch(() => null),
+          api("/appointments").catch(() => ({ items: [] })),
+          api(`/attendance/records?date=${attendanceDate}`).catch(() => ({
+            items: [],
+          })),
+          api("/leaves").catch(() => ({ items: [] })),
+          api("/performance").catch(() => ({ items: [] })),
+          api("/jobs").catch(() => ({ items: [] })),
+          api("/applicants").catch(() => ({ items: [] })),
+          api("/trainings").catch(() => ({ items: [] })),
+          api("/documents").catch(() => ({ items: [] })),
+          api("/announcements").catch(() => ({ items: [] })),
+        ]);
         setProfiles(p);
         setStaff(s.items || []);
         setPayroll(pay.payroll || {});
@@ -1688,13 +2631,21 @@ const ManagerDashboard = () => {
         setFinance(fin);
         setAttendance(att);
         setAppointments(apt.items || []);
+        setAttendanceRecords(attRecords.items || []);
+        setLeaves(lv.items || []);
+        setPerformance(perf.items || []);
+        setJobs(jb.items || []);
+        setApplicants(appl.items || []);
+        setTrainings(trn.items || []);
+        setDocuments(docs.items || []);
+        setAnnouncements(anns.items || []);
       } catch (err) {
         handleErr(err);
       } finally {
         setLoading(false);
       }
     },
-    [month, handleErr],
+    [month, attendanceDate, handleErr],
   );
 
   useEffect(() => {
@@ -1705,6 +2656,7 @@ const ManagerDashboard = () => {
     loadAll(month);
   }, [navigate, month, loadAll]);
 
+  // ===== STAFF =====
   const saveStaff = async (data) => {
     setSaving(true);
     setError("");
@@ -1733,7 +2685,6 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-
   const deleteStaff = async (s) => {
     if (!window.confirm(`Delete ${s.name}?`)) return;
     try {
@@ -1745,6 +2696,7 @@ const ManagerDashboard = () => {
     }
   };
 
+  // ===== PAYROLL =====
   const generatePayroll = async () => {
     setSaving(true);
     try {
@@ -1760,7 +2712,6 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-
   const saveSlip = async (slip, markPaid) => {
     setSaving(true);
     try {
@@ -1779,7 +2730,6 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-
   const bulkPay = async (slips) => {
     if (!slips.length) return;
     if (!window.confirm(`Mark ${slips.length} salary records as paid?`)) return;
@@ -1799,6 +2749,7 @@ const ManagerDashboard = () => {
     }
   };
 
+  // ===== PROFILES =====
   const saveProfile = async (role, data, exists) => {
     setSaving(true);
     try {
@@ -1816,7 +2767,6 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-
   const deleteProfile = async (role, title) => {
     if (!window.confirm(`Delete ${title} profile?`)) return;
     try {
@@ -1827,7 +2777,6 @@ const ManagerDashboard = () => {
       handleErr(err);
     }
   };
-
   const saveSettings = async (next) => {
     setSaving(true);
     try {
@@ -1844,7 +2793,7 @@ const ManagerDashboard = () => {
     }
   };
 
-  // ===== STUDENT CRUD =====
+  // ===== STUDENTS =====
   const saveStudent = async (data) => {
     setSaving(true);
     setError("");
@@ -1873,7 +2822,6 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-
   const deleteStudent = async (s) => {
     if (!window.confirm(`Delete "${s.name}"?`)) return;
     try {
@@ -1885,7 +2833,7 @@ const ManagerDashboard = () => {
     }
   };
 
-  // ===== TEACHER CRUD =====
+  // ===== TEACHERS =====
   const saveTeacher = async (data) => {
     setSaving(true);
     setError("");
@@ -1914,7 +2862,6 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-
   const deleteTeacher = async (t) => {
     if (!window.confirm(`Delete teacher "${t.name}"?`)) return;
     try {
@@ -1926,7 +2873,7 @@ const ManagerDashboard = () => {
     }
   };
 
-  // ===== APPOINTMENT =====
+  // ===== APPOINTMENTS =====
   const updateAppointmentStatus = async (a, status) => {
     try {
       const { appointment } = await api(`/appointments/${a._id}`, {
@@ -1941,7 +2888,6 @@ const ManagerDashboard = () => {
       handleErr(err);
     }
   };
-
   const markAppointmentRead = async (a) => {
     if (a.isRead) return;
     try {
@@ -1956,7 +2902,6 @@ const ManagerDashboard = () => {
       /* silent */
     }
   };
-
   const deleteAppointment = async (a) => {
     if (!window.confirm(`Delete appointment from "${a.fullName}"?`)) return;
     try {
@@ -1968,11 +2913,330 @@ const ManagerDashboard = () => {
     }
   };
 
+  // ===== ATTENDANCE =====
+  const markAttendance = async (staffMember, status) => {
+    try {
+      const { record } = await api("/attendance/records", {
+        method: "POST",
+        body: JSON.stringify({
+          staffId: staffMember._id,
+          staffName: staffMember.name,
+          date: attendanceDate,
+          status,
+        }),
+      });
+      setAttendanceRecords((prev) => {
+        const idx = prev.findIndex(
+          (r) => r.staffId === record.staffId && r.date === record.date,
+        );
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = record;
+          return copy;
+        }
+        return [record, ...prev];
+      });
+      flash(`Marked ${status}`);
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+  const bulkMarkPresent = async () => {
+    if (
+      !window.confirm(`Mark all active staff as Present for ${attendanceDate}?`)
+    )
+      return;
+    try {
+      const records = staff
+        .filter((s) => s.status === "Active")
+        .map((s) => ({ staffId: s._id, staffName: s.name, status: "Present" }));
+      await api("/attendance/bulk", {
+        method: "POST",
+        body: JSON.stringify({ date: attendanceDate, records }),
+      });
+      const { items } = await api(`/attendance/records?date=${attendanceDate}`);
+      setAttendanceRecords(items || []);
+      flash("Bulk attendance marked.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== LEAVES =====
+  const saveLeave = async (data) => {
+    setSaving(true);
+    try {
+      if (leaveModal?.data?._id) {
+        const { leave } = await api(`/leaves/${leaveModal.data._id}`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+        setLeaves((prev) => prev.map((l) => (l._id === leave._id ? leave : l)));
+        flash("Leave updated.");
+      } else {
+        const { leave } = await api("/leaves", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setLeaves((prev) => [leave, ...prev]);
+        flash("Leave request created.");
+      }
+      setLeaveModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const updateLeaveStatus = async (l, status) => {
+    try {
+      const { leave } = await api(`/leaves/${l._id}`, {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      });
+      setLeaves((prev) => prev.map((x) => (x._id === leave._id ? leave : x)));
+      flash(`Leave ${status}`);
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+  const deleteLeave = async (l) => {
+    if (!window.confirm(`Delete leave request?`)) return;
+    try {
+      await api(`/leaves/${l._id}`, { method: "DELETE" });
+      setLeaves((prev) => prev.filter((x) => x._id !== l._id));
+      flash("Leave deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== PERFORMANCE =====
+  const savePerformance = async (data) => {
+    setSaving(true);
+    try {
+      if (performanceModal?.data?._id) {
+        const { review } = await api(
+          `/performance/${performanceModal.data._id}`,
+          { method: "PUT", body: JSON.stringify(data) },
+        );
+        setPerformance((prev) =>
+          prev.map((p) => (p._id === review._id ? review : p)),
+        );
+        flash("Review updated.");
+      } else {
+        const { review } = await api("/performance", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setPerformance((prev) => [review, ...prev]);
+        flash("Review created.");
+      }
+      setPerformanceModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deletePerformance = async (p) => {
+    if (!window.confirm(`Delete review?`)) return;
+    try {
+      await api(`/performance/${p._id}`, { method: "DELETE" });
+      setPerformance((prev) => prev.filter((x) => x._id !== p._id));
+      flash("Review deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== JOBS =====
+  const saveJob = async (data) => {
+    setSaving(true);
+    try {
+      if (jobModal?.data?._id) {
+        const { job } = await api(`/jobs/${jobModal.data._id}`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+        setJobs((prev) => prev.map((j) => (j._id === job._id ? job : j)));
+        flash("Job updated.");
+      } else {
+        const { job } = await api("/jobs", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setJobs((prev) => [job, ...prev]);
+        flash("Job posted.");
+      }
+      setJobModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deleteJob = async (j) => {
+    if (!window.confirm(`Delete job "${j.title}"?`)) return;
+    try {
+      await api(`/jobs/${j._id}`, { method: "DELETE" });
+      setJobs((prev) => prev.filter((x) => x._id !== j._id));
+      flash("Job deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== APPLICANTS =====
+  const saveApplicant = async (data) => {
+    setSaving(true);
+    try {
+      if (applicantModal?.data?._id) {
+        const { applicant } = await api(
+          `/applicants/${applicantModal.data._id}`,
+          { method: "PUT", body: JSON.stringify(data) },
+        );
+        setApplicants((prev) =>
+          prev.map((a) => (a._id === applicant._id ? applicant : a)),
+        );
+        flash("Applicant updated.");
+      } else {
+        const { applicant } = await api("/applicants", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setApplicants((prev) => [applicant, ...prev]);
+        flash("Applicant added.");
+      }
+      setApplicantModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deleteApplicant = async (a) => {
+    if (!window.confirm(`Delete applicant?`)) return;
+    try {
+      await api(`/applicants/${a._id}`, { method: "DELETE" });
+      setApplicants((prev) => prev.filter((x) => x._id !== a._id));
+      flash("Applicant deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== TRAININGS =====
+  const saveTraining = async (data) => {
+    setSaving(true);
+    try {
+      if (trainingModal?.data?._id) {
+        const { training } = await api(`/trainings/${trainingModal.data._id}`, {
+          method: "PUT",
+          body: JSON.stringify(data),
+        });
+        setTrainings((prev) =>
+          prev.map((t) => (t._id === training._id ? training : t)),
+        );
+        flash("Training updated.");
+      } else {
+        const { training } = await api("/trainings", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setTrainings((prev) => [training, ...prev]);
+        flash("Training created.");
+      }
+      setTrainingModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deleteTraining = async (t) => {
+    if (!window.confirm(`Delete training "${t.title}"?`)) return;
+    try {
+      await api(`/trainings/${t._id}`, { method: "DELETE" });
+      setTrainings((prev) => prev.filter((x) => x._id !== t._id));
+      flash("Training deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== DOCUMENTS =====
+  const saveDocument = async (data) => {
+    setSaving(true);
+    try {
+      const { document } = await api("/documents", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      setDocuments((prev) => [document, ...prev]);
+      flash("Document added.");
+      setDocumentModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deleteDocument = async (d) => {
+    if (!window.confirm(`Delete document "${d.title}"?`)) return;
+    try {
+      await api(`/documents/${d._id}`, { method: "DELETE" });
+      setDocuments((prev) => prev.filter((x) => x._id !== d._id));
+      flash("Document deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== ANNOUNCEMENTS =====
+  const saveAnnouncement = async (data) => {
+    setSaving(true);
+    try {
+      if (announcementModal?.data?._id) {
+        const { announcement } = await api(
+          `/announcements/${announcementModal.data._id}`,
+          { method: "PUT", body: JSON.stringify(data) },
+        );
+        setAnnouncements((prev) =>
+          prev.map((a) => (a._id === announcement._id ? announcement : a)),
+        );
+        flash("Announcement updated.");
+      } else {
+        const { announcement } = await api("/announcements", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        setAnnouncements((prev) => [announcement, ...prev]);
+        flash("Announcement posted.");
+      }
+      setAnnouncementModal(null);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deleteAnnouncement = async (a) => {
+    if (!window.confirm(`Delete announcement?`)) return;
+    try {
+      await api(`/announcements/${a._id}`, { method: "DELETE" });
+      setAnnouncements((prev) => prev.filter((x) => x._id !== a._id));
+      flash("Announcement deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
+
+  // ===== COMPUTED =====
   const filteredAppointments =
     appointmentStatus === "All"
       ? appointments
       : appointments.filter((a) => a.status === appointmentStatus);
-
   const filteredStudents =
     studentDept === "All"
       ? students
@@ -1981,7 +3245,6 @@ const ManagerDashboard = () => {
             String(s.department || "").toLowerCase() ===
             studentDept.toLowerCase(),
         );
-
   const filteredTeachers =
     teacherDept === "All"
       ? teachers
@@ -1990,12 +3253,10 @@ const ManagerDashboard = () => {
             String(t.department || "").toLowerCase() ===
             teacherDept.toLowerCase(),
         );
-
   const go = (k) => {
     setTab(k);
     setMenuOpen(false);
   };
-
   const activeStaff = staff.filter((s) => s.status === "Active");
   const monthPay = Object.values(payroll);
   const monthTotal = monthPay.reduce((a, p) => a + payrollCalc(p).net, 0);
@@ -2134,7 +3395,7 @@ const ManagerDashboard = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <button
                   onClick={() => go("students")}
                   className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
@@ -2154,6 +3415,14 @@ const ManagerDashboard = () => {
                   <p className="text-sm text-gray-500 mt-1">
                     {appointments.filter((a) => !a.isRead).length} unread
                   </p>
+                </button>
+                <button
+                  onClick={() => go("attendance")}
+                  className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
+                >
+                  <div className="text-2xl mb-2">✅</div>
+                  <p className="font-semibold text-[#004d5a]">Attendance</p>
+                  <p className="text-sm text-gray-500 mt-1">Today's marks</p>
                 </button>
                 <button
                   onClick={() => go("finance")}
@@ -2340,11 +3609,9 @@ const ManagerDashboard = () => {
                   + Add Teacher
                 </button>
               </div>
-
               <p className="text-sm text-gray-600">
                 {filteredTeachers.length} teacher(s)
               </p>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredTeachers.length === 0 ? (
                   <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
@@ -2479,7 +3746,6 @@ const ManagerDashboard = () => {
                   tone="text-red-700"
                 />
               </div>
-
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
                 <div className="flex-1 max-w-xs">
                   <label className="block text-xs font-semibold text-gray-600 mb-1">
@@ -2502,7 +3768,6 @@ const ManagerDashboard = () => {
                   🔄 Refresh
                 </button>
               </div>
-
               <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-600 text-left">
@@ -2596,6 +3861,750 @@ const ManagerDashboard = () => {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* ===== ATTENDANCE ===== */}
+          {tab === "attendance" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Stat
+                  label="Present"
+                  value={
+                    attendanceRecords.filter(
+                      (r) =>
+                        r.status === "Present" && r.date === attendanceDate,
+                    ).length
+                  }
+                  tone="text-green-700"
+                />
+                <Stat
+                  label="Absent"
+                  value={
+                    attendanceRecords.filter(
+                      (r) => r.status === "Absent" && r.date === attendanceDate,
+                    ).length
+                  }
+                  tone="text-red-700"
+                />
+                <Stat
+                  label="Late"
+                  value={
+                    attendanceRecords.filter(
+                      (r) => r.status === "Late" && r.date === attendanceDate,
+                    ).length
+                  }
+                  tone="text-amber-700"
+                />
+                <Stat
+                  label="On Leave"
+                  value={
+                    attendanceRecords.filter(
+                      (r) => r.status === "Leave" && r.date === attendanceDate,
+                    ).length
+                  }
+                  tone="text-blue-700"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    value={attendanceDate}
+                    onChange={async (e) => {
+                      const newDate = e.target.value;
+                      setAttendanceDate(newDate);
+                      try {
+                        const { items } = await api(
+                          `/attendance/records?date=${newDate}`,
+                        );
+                        setAttendanceRecords(items || []);
+                      } catch (err) {
+                        handleErr(err);
+                      }
+                    }}
+                    className={inputCls}
+                  />
+                </div>
+                <button onClick={bulkMarkPresent} className={btnOutline}>
+                  ✅ Mark All Present
+                </button>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600 text-left">
+                    <tr>
+                      <th className="px-4 py-3">Staff</th>
+                      <th className="px-4 py-3">Designation</th>
+                      <th className="px-4 py-3">Department</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Mark</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {activeStaff.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="5"
+                          className="px-4 py-10 text-center text-gray-500"
+                        >
+                          No active staff.
+                        </td>
+                      </tr>
+                    ) : (
+                      activeStaff.map((s) => {
+                        const rec = attendanceRecords.find(
+                          (r) =>
+                            r.staffId === s._id && r.date === attendanceDate,
+                        );
+                        return (
+                          <tr key={s._id} className="hover:bg-gray-50">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <Avatar
+                                  name={s.name}
+                                  photo={s.photo}
+                                  size="w-9 h-9"
+                                />
+                                <span className="font-semibold text-gray-900">
+                                  {s.name}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-gray-600">
+                              {s.designation}
+                            </td>
+                            <td className="px-4 py-3 text-gray-600">
+                              {s.department}
+                            </td>
+                            <td className="px-4 py-3">
+                              {rec ? (
+                                <Badge
+                                  status={
+                                    rec.status === "Present"
+                                      ? "Active"
+                                      : rec.status === "Absent"
+                                        ? "Inactive"
+                                        : rec.status
+                                  }
+                                />
+                              ) : (
+                                <span className="text-xs text-gray-400">
+                                  Not marked
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              {["Present", "Absent", "Late", "Leave"].map(
+                                (st) => (
+                                  <button
+                                    key={st}
+                                    onClick={() => markAttendance(s, st)}
+                                    className={`text-xs px-2 py-1 rounded mr-1 font-semibold ${rec?.status === st ? "bg-[#004d5a] text-white" : "bg-gray-100 hover:bg-gray-200 text-gray-700"}`}
+                                  >
+                                    {st}
+                                  </button>
+                                ),
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ===== LEAVES ===== */}
+          {tab === "leaves" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Stat label="Total" value={leaves.length} />
+                <Stat
+                  label="Pending"
+                  value={leaves.filter((l) => l.status === "Pending").length}
+                  tone="text-amber-700"
+                />
+                <Stat
+                  label="Approved"
+                  value={leaves.filter((l) => l.status === "Approved").length}
+                  tone="text-green-700"
+                />
+                <Stat
+                  label="Rejected"
+                  value={leaves.filter((l) => l.status === "Rejected").length}
+                  tone="text-red-700"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
+                <div className="flex-1 max-w-xs">
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Filter by Status
+                  </label>
+                  <select
+                    value={leaveStatus}
+                    onChange={(e) => setLeaveStatus(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+                </div>
+                <button
+                  onClick={() => setLeaveModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + New Leave Request
+                </button>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600 text-left">
+                    <tr>
+                      <th className="px-4 py-3">Staff</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">From → To</th>
+                      <th className="px-4 py-3 text-center">Days</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {(leaveStatus === "All"
+                      ? leaves
+                      : leaves.filter((l) => l.status === leaveStatus)
+                    ).length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-4 py-10 text-center text-gray-500"
+                        >
+                          No leave requests.
+                        </td>
+                      </tr>
+                    ) : (
+                      (leaveStatus === "All"
+                        ? leaves
+                        : leaves.filter((l) => l.status === leaveStatus)
+                      ).map((l) => (
+                        <tr key={l._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 font-semibold text-gray-900">
+                            {l.staffName}
+                          </td>
+                          <td className="px-4 py-3">{l.leaveType}</td>
+                          <td className="px-4 py-3 text-xs">
+                            {fmtDate(l.fromDate)} → {fmtDate(l.toDate)}
+                          </td>
+                          <td className="px-4 py-3 text-center">{l.days}</td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded font-semibold ${l.status === "Approved" ? "bg-green-100 text-green-800" : l.status === "Rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}
+                            >
+                              {l.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            {l.status === "Pending" && (
+                              <>
+                                <button
+                                  onClick={() =>
+                                    updateLeaveStatus(l, "Approved")
+                                  }
+                                  className="text-green-600 font-semibold hover:underline mr-3"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    updateLeaveStatus(l, "Rejected")
+                                  }
+                                  className="text-red-600 font-semibold hover:underline mr-3"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            <button
+                              onClick={() => deleteLeave(l)}
+                              className="text-gray-500 hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ===== PERFORMANCE ===== */}
+          {tab === "performance" && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-sm text-gray-600">
+                  {performance.length} review(s)
+                </p>
+                <button
+                  onClick={() => setPerformanceModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + New Review
+                </button>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600 text-left">
+                    <tr>
+                      <th className="px-4 py-3">Staff</th>
+                      <th className="px-4 py-3">Period</th>
+                      <th className="px-4 py-3 text-right">Score</th>
+                      <th className="px-4 py-3">Rating</th>
+                      <th className="px-4 py-3">Reviewed</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {performance.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-4 py-10 text-center text-gray-500"
+                        >
+                          No performance reviews yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      performance.map((p) => (
+                        <tr key={p._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 font-semibold text-gray-900">
+                            {p.staffName}
+                          </td>
+                          <td className="px-4 py-3">{p.period}</td>
+                          <td className="px-4 py-3 text-right font-bold text-[#004d5a]">
+                            {p.overall}%
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded font-semibold ${p.rating === "Excellent" ? "bg-green-100 text-green-800" : p.rating === "Very Good" ? "bg-blue-100 text-blue-800" : p.rating === "Good" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}
+                            >
+                              {p.rating}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-gray-500">
+                            {fmtDate(p.createdAt)}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => setPerformanceModal({ data: p })}
+                              className="text-[#004d5a] font-semibold hover:underline mr-3"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deletePerformance(p)}
+                              className="text-red-600 font-semibold hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ===== RECRUITMENT ===== */}
+          {tab === "recruitment" && (
+            <div className="space-y-4">
+              <div className="flex gap-2 border-b">
+                <button
+                  onClick={() => setRecruitmentTab("jobs")}
+                  className={`px-4 py-2 text-sm font-semibold border-b-2 ${recruitmentTab === "jobs" ? "border-[#004d5a] text-[#004d5a]" : "border-transparent text-gray-500"}`}
+                >
+                  Job Posts ({jobs.length})
+                </button>
+                <button
+                  onClick={() => setRecruitmentTab("applicants")}
+                  className={`px-4 py-2 text-sm font-semibold border-b-2 ${recruitmentTab === "applicants" ? "border-[#004d5a] text-[#004d5a]" : "border-transparent text-gray-500"}`}
+                >
+                  Applicants ({applicants.length})
+                </button>
+              </div>
+              {recruitmentTab === "jobs" && (
+                <>
+                  <div className="flex justify-end">
+                    <button
+                      onClick={() => setJobModal({ data: null })}
+                      className={btnPrimary}
+                    >
+                      + Post Job
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {jobs.length === 0 ? (
+                      <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
+                        No jobs posted.
+                      </div>
+                    ) : (
+                      jobs.map((j) => (
+                        <div
+                          key={j._id}
+                          className="bg-white border border-gray-200 rounded-xl p-4"
+                        >
+                          <div className="flex justify-between items-start">
+                            <h3 className="font-bold text-[#004d5a]">
+                              {j.title}
+                            </h3>
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded font-semibold ${j.status === "Open" ? "bg-green-100 text-green-800" : j.status === "Closed" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}
+                            >
+                              {j.status}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-500 mt-1">
+                            {j.department} • {j.type}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-2">
+                            📍 {j.location || "—"} | 💰 {j.salary || "—"}
+                          </p>
+                          <div className="mt-3 flex gap-2">
+                            <button
+                              onClick={() => setJobModal({ data: j })}
+                              className="text-[#004d5a] text-xs font-semibold hover:underline"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deleteJob(j)}
+                              className="text-red-600 text-xs font-semibold hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
+              {recruitmentTab === "applicants" && (
+                <>
+                  <div className="flex justify-end">
+                    <button
+                      onClick={() => setApplicantModal({ data: null })}
+                      className={btnPrimary}
+                    >
+                      + Add Applicant
+                    </button>
+                  </div>
+                  <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 text-gray-600 text-left">
+                        <tr>
+                          <th className="px-4 py-3">Name</th>
+                          <th className="px-4 py-3">Applied For</th>
+                          <th className="px-4 py-3">Contact</th>
+                          <th className="px-4 py-3">Stage</th>
+                          <th className="px-4 py-3">Interview</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {applicants.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan="6"
+                              className="px-4 py-10 text-center text-gray-500"
+                            >
+                              No applicants yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          applicants.map((a) => (
+                            <tr key={a._id} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 font-semibold text-gray-900">
+                                {a.name}
+                              </td>
+                              <td className="px-4 py-3 text-gray-600">
+                                {a.jobTitle}
+                              </td>
+                              <td className="px-4 py-3 text-xs">
+                                <p>{a.email}</p>
+                                <p className="text-gray-500">{a.phone}</p>
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">
+                                  {a.stage}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-gray-500">
+                                {a.interviewDate
+                                  ? fmtDate(a.interviewDate)
+                                  : "—"}
+                              </td>
+                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                                <button
+                                  onClick={() => setApplicantModal({ data: a })}
+                                  className="text-[#004d5a] font-semibold hover:underline mr-3"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => deleteApplicant(a)}
+                                  className="text-red-600 font-semibold hover:underline"
+                                >
+                                  Delete
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ===== TRAINING ===== */}
+          {tab === "training" && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-sm text-gray-600">
+                  {trainings.length} training(s)
+                </p>
+                <button
+                  onClick={() => setTrainingModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + New Training
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {trainings.length === 0 ? (
+                  <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
+                    No trainings yet.
+                  </div>
+                ) : (
+                  trainings.map((t) => (
+                    <div
+                      key={t._id}
+                      className="bg-white border border-gray-200 rounded-xl p-4"
+                    >
+                      <div className="flex justify-between items-start">
+                        <h3 className="font-bold text-[#004d5a]">{t.title}</h3>
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded font-semibold ${t.status === "Scheduled" ? "bg-blue-100 text-blue-800" : t.status === "Completed" ? "bg-green-100 text-green-800" : t.status === "Ongoing" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}
+                        >
+                          {t.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        👤 {t.trainer || "—"} | 📅{" "}
+                        {t.date ? fmtDate(t.date) : "—"}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        ⏱️ {t.duration || "—"} | 📍 {t.location || "—"}
+                      </p>
+                      <p className="text-xs text-[#006b7a] mt-2">
+                        👥 {t.participants?.length || 0} participant(s)
+                      </p>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          onClick={() => setTrainingModal({ data: t })}
+                          className="text-[#004d5a] text-xs font-semibold hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteTraining(t)}
+                          className="text-red-600 text-xs font-semibold hover:underline"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ===== DOCUMENTS ===== */}
+          {tab === "documents" && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-sm text-gray-600">
+                  {documents.length} document(s)
+                </p>
+                <button
+                  onClick={() => setDocumentModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Document
+                </button>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600 text-left">
+                    <tr>
+                      <th className="px-4 py-3">Staff</th>
+                      <th className="px-4 py-3">Title</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Expiry</th>
+                      <th className="px-4 py-3">File</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {documents.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-4 py-10 text-center text-gray-500"
+                        >
+                          No documents yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      documents.map((d) => (
+                        <tr key={d._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 font-semibold text-gray-900">
+                            {d.staffName}
+                          </td>
+                          <td className="px-4 py-3">{d.title}</td>
+                          <td className="px-4 py-3">
+                            <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold">
+                              {d.type}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-gray-500">
+                            {d.expiryDate ? fmtDate(d.expiryDate) : "—"}
+                          </td>
+                          <td className="px-4 py-3 text-xs">
+                            {d.fileUrl ? (
+                              <a
+                                href={d.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#006b7a] hover:underline"
+                              >
+                                View
+                              </a>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => deleteDocument(d)}
+                              className="text-red-600 font-semibold hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ===== ANNOUNCEMENTS ===== */}
+          {tab === "announcements" && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-sm text-gray-600">
+                  {announcements.length} announcement(s)
+                </p>
+                <button
+                  onClick={() => setAnnouncementModal({ data: null })}
+                  className={btnPrimary}
+                >
+                  + New Announcement
+                </button>
+              </div>
+              <div className="space-y-2">
+                {announcements.length === 0 ? (
+                  <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
+                    No announcements yet.
+                  </div>
+                ) : (
+                  [...announcements]
+                    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
+                    .map((a) => {
+                      const priorityColor =
+                        {
+                          Low: "bg-gray-100 text-gray-700",
+                          Normal: "bg-blue-100 text-blue-800",
+                          High: "bg-amber-100 text-amber-800",
+                          Urgent: "bg-red-100 text-red-800",
+                        }[a.priority] || "bg-gray-100";
+                      return (
+                        <div
+                          key={a._id}
+                          className={`bg-white border rounded-xl p-4 ${a.pinned ? "border-[#004d5a] shadow-md" : "border-gray-200"}`}
+                        >
+                          <div className="flex justify-between items-start gap-3">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {a.pinned && (
+                                  <span className="text-xs">📌</span>
+                                )}
+                                <h3 className="font-bold text-gray-900">
+                                  {a.title}
+                                </h3>
+                                <span
+                                  className={`text-xs px-2 py-0.5 rounded font-semibold ${priorityColor}`}
+                                >
+                                  {a.priority}
+                                </span>
+                              </div>
+                              <p className="text-sm text-gray-600 mt-2 whitespace-pre-wrap">
+                                {a.message}
+                              </p>
+                              <p className="text-xs text-gray-400 mt-2">
+                                {fmtDate(a.createdAt)} • by {a.author}
+                              </p>
+                            </div>
+                            <div className="flex gap-2 shrink-0">
+                              <button
+                                onClick={() =>
+                                  setAnnouncementModal({ data: a })
+                                }
+                                className="text-[#004d5a] text-xs font-semibold hover:underline"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => deleteAnnouncement(a)}
+                                className="text-red-600 text-xs font-semibold hover:underline"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                )}
               </div>
             </div>
           )}
@@ -2819,7 +4828,6 @@ const ManagerDashboard = () => {
                   </button>
                 )}
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Stat label="Total" value={taka(monthTotal)} />
                 <Stat
@@ -2833,7 +4841,6 @@ const ManagerDashboard = () => {
                   tone="text-amber-700"
                 />
               </div>
-
               {activeStaff.length === 0 ? (
                 <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
                   No active staff.
@@ -3122,7 +5129,6 @@ const ManagerDashboard = () => {
                 {appointmentModal.data.service || "General Consultation"}
               </p>
             </div>
-
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 ["Phone", appointmentModal.data.phone],
@@ -3138,7 +5144,6 @@ const ManagerDashboard = () => {
                 </div>
               ))}
             </dl>
-
             {appointmentModal.data.message && (
               <div>
                 <p className="text-xs text-gray-500 mb-1">Message</p>
@@ -3147,7 +5152,6 @@ const ManagerDashboard = () => {
                 </p>
               </div>
             )}
-
             <div className="flex flex-wrap gap-2 pt-2 border-t">
               <a
                 href={`tel:${appointmentModal.data.phone}`}
@@ -3178,6 +5182,107 @@ const ManagerDashboard = () => {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={!!leaveModal}
+        onClose={() => setLeaveModal(null)}
+        title={leaveModal?.data ? "Edit Leave" : "New Leave Request"}
+      >
+        <LeaveFormModal
+          initial={leaveModal?.data}
+          staff={staff}
+          onSave={saveLeave}
+          onCancel={() => setLeaveModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!performanceModal}
+        onClose={() => setPerformanceModal(null)}
+        title={
+          performanceModal?.data
+            ? "Edit Performance Review"
+            : "New Performance Review"
+        }
+      >
+        <PerformanceFormModal
+          initial={performanceModal?.data}
+          staff={staff}
+          onSave={savePerformance}
+          onCancel={() => setPerformanceModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!jobModal}
+        onClose={() => setJobModal(null)}
+        title={jobModal?.data ? "Edit Job" : "Post New Job"}
+      >
+        <JobFormModal
+          initial={jobModal?.data}
+          onSave={saveJob}
+          onCancel={() => setJobModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!applicantModal}
+        onClose={() => setApplicantModal(null)}
+        title={applicantModal?.data ? "Edit Applicant" : "Add Applicant"}
+      >
+        <ApplicantFormModal
+          initial={applicantModal?.data}
+          jobs={jobs}
+          onSave={saveApplicant}
+          onCancel={() => setApplicantModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!trainingModal}
+        onClose={() => setTrainingModal(null)}
+        title={trainingModal?.data ? "Edit Training" : "New Training"}
+      >
+        <TrainingFormModal
+          initial={trainingModal?.data}
+          staff={staff}
+          onSave={saveTraining}
+          onCancel={() => setTrainingModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!documentModal}
+        onClose={() => setDocumentModal(null)}
+        title="Add Document"
+      >
+        <DocumentFormModal
+          staff={staff}
+          onSave={saveDocument}
+          onCancel={() => setDocumentModal(null)}
+          saving={saving}
+        />
+      </Modal>
+
+      <Modal
+        open={!!announcementModal}
+        onClose={() => setAnnouncementModal(null)}
+        title={
+          announcementModal?.data ? "Edit Announcement" : "New Announcement"
+        }
+      >
+        <AnnouncementFormModal
+          initial={announcementModal?.data}
+          onSave={saveAnnouncement}
+          onCancel={() => setAnnouncementModal(null)}
+          saving={saving}
+        />
       </Modal>
     </div>
   );
