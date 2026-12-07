@@ -3394,7 +3394,6 @@ const ManagerDashboard = () => {
                   tone="text-green-700"
                 />
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <button
                   onClick={() => go("students")}
@@ -3469,7 +3468,6 @@ const ManagerDashboard = () => {
                   tone="text-red-700"
                 />
               </div>
-
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
                 <div className="flex-1 max-w-xs">
                   <label className="block text-xs font-semibold text-gray-600 mb-1">
@@ -3495,7 +3493,6 @@ const ManagerDashboard = () => {
                   + Add Student
                 </button>
               </div>
-
               <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-600 text-left">
@@ -3939,6 +3936,7 @@ const ManagerDashboard = () => {
                   <thead className="bg-gray-50 text-gray-600 text-left">
                     <tr>
                       <th className="px-4 py-3">Staff</th>
+                      <th className="px-4 py-3">Type</th>
                       <th className="px-4 py-3">Designation</th>
                       <th className="px-4 py-3">Department</th>
                       <th className="px-4 py-3">Status</th>
@@ -3949,7 +3947,7 @@ const ManagerDashboard = () => {
                     {activeStaff.length === 0 ? (
                       <tr>
                         <td
-                          colSpan="5"
+                          colSpan="6"
                           className="px-4 py-10 text-center text-gray-500"
                         >
                           No active staff.
@@ -3974,6 +3972,11 @@ const ManagerDashboard = () => {
                                   {s.name}
                                 </span>
                               </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold">
+                                {staffTypeLabel(s)}
+                              </span>
                             </td>
                             <td className="px-4 py-3 text-gray-600">
                               {s.designation}
