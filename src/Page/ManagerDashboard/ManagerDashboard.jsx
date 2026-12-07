@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 
-// ManagerDashboard.jsx এবং ManagerLogin.jsx উভয় ফাইলে এই লাইনটি পরিবর্তন করুন
 const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
 const TOKEN_KEY = "manager_token";
 const IMGBB_API_KEY = "04e65a8aceffe83ef37c4e484ac14d24";
@@ -1156,7 +1155,7 @@ const EMPTY_STUDENT = {
   notes: "",
 };
 
-const StudentFormModal = ({ initial, onSave, onCancel, saving }) => {
+const StudentFormModal = ({ initial, onSave, onCancel, saving, batches }) => {
   const [form, setForm] = useState(() => ({
     ...EMPTY_STUDENT,
     ...(initial || {}),
@@ -1282,7 +1281,10 @@ const StudentFormModal = ({ initial, onSave, onCancel, saving }) => {
             </label>
             <select
               value={form.department}
-              onChange={(e) => set("department", e.target.value)}
+              onChange={(e) => {
+                set("department", e.target.value);
+                set("batchId", ""); // reset batch if department changes
+              }}
               className={inputCls}
             >
               {DEPARTMENTS.map((d) => (
@@ -1303,16 +1305,29 @@ const StudentFormModal = ({ initial, onSave, onCancel, saving }) => {
               className={inputCls}
             />
           </div>
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Batch ID
+              Batch
             </label>
-            <input
-              value={form.batchId}
+            <select
+              value={form.batchId || ""}
               onChange={(e) => set("batchId", e.target.value)}
-              placeholder="optional"
               className={inputCls}
-            />
+            >
+              <option value="">— No Batch —</option>
+              {(batches || [])
+                .filter(
+                  (b) =>
+                    !form.department ||
+                    String(b.department || "").toLowerCase() ===
+                      String(form.department || "").toLowerCase(),
+                )
+                .map((b) => (
+                  <option key={b._id} value={b._id}>
+                    {b.name} ({b.course})
+                  </option>
+                ))}
+            </select>
           </div>
         </div>
       </div>
@@ -2516,6 +2531,7 @@ const ManagerDashboard = () => {
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
   const [studentDept, setStudentDept] = useState("All");
+  const [studentBatchId, setStudentBatchId] = useState("All");
   const [teacherDept, setTeacherDept] = useState("All");
   const [studentModal, setStudentModal] = useState(null);
   const [teacherModal, setTeacherModal] = useState(null);
@@ -3235,14 +3251,26 @@ const ManagerDashboard = () => {
     appointmentStatus === "All"
       ? appointments
       : appointments.filter((a) => a.status === appointmentStatus);
-  const filteredStudents =
+
+  const deptBatches = batches.filter((b) =>
     studentDept === "All"
-      ? students
-      : students.filter(
-          (s) =>
-            String(s.department || "").toLowerCase() ===
-            studentDept.toLowerCase(),
-        );
+      ? true
+      : String(b.department || "").toLowerCase() === studentDept.toLowerCase(),
+  );
+
+  const filteredStudents = students.filter((s) => {
+    const matchDept =
+      studentDept === "All" ||
+      String(s.department || "").toLowerCase() === studentDept.toLowerCase();
+    if (!matchDept) return false;
+
+    if (studentBatchId !== "All") {
+      return String(s.batchId) === String(studentBatchId);
+    }
+
+    return true;
+  });
+
   const filteredTeachers =
     teacherDept === "All"
       ? teachers
@@ -3251,10 +3279,12 @@ const ManagerDashboard = () => {
             String(t.department || "").toLowerCase() ===
             teacherDept.toLowerCase(),
         );
+
   const go = (k) => {
     setTab(k);
     setMenuOpen(false);
   };
+
   const activeStaff = staff.filter((s) => s.status === "Active");
   const monthPay = Object.values(payroll);
   const monthTotal = monthPay.reduce((a, p) => a + payrollCalc(p).net, 0);
@@ -3335,7 +3365,7 @@ const ManagerDashboard = () => {
                 photo={profiles.manager.photo}
                 size="w-9 h-9"
               />
-              <span className="hidden sm:block text-sm font-medium text-gray-700 mt-30">
+              <span className="hidden sm:block text-sm font-medium text-gray-700">
                 {profiles.manager.name}
               </span>
             </button>
@@ -3392,6 +3422,7 @@ const ManagerDashboard = () => {
                   tone="text-green-700"
                 />
               </div>
+
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <button
                   onClick={() => go("students")}
@@ -3466,24 +3497,51 @@ const ManagerDashboard = () => {
                   tone="text-red-700"
                 />
               </div>
+
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div className="flex-1 max-w-xs">
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Filter by Department
-                  </label>
-                  <select
-                    value={studentDept}
-                    onChange={(e) => setStudentDept(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All Departments</option>
-                    {DEPARTMENTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex flex-wrap gap-3 flex-1">
+                  <div className="flex-1 max-w-xs">
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Filter by Department
+                    </label>
+                    <select
+                      value={studentDept}
+                      onChange={(e) => {
+                        setStudentDept(e.target.value);
+                        setStudentBatchId("All");
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="All">All Departments</option>
+                      {DEPARTMENTS.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {studentDept !== "All" && (
+                    <div className="flex-1 max-w-xs">
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Filter by Batch
+                      </label>
+                      <select
+                        value={studentBatchId}
+                        onChange={(e) => setStudentBatchId(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="All">All Batches</option>
+                        {deptBatches.map((b) => (
+                          <option key={b._id} value={b._id}>
+                            {b.name} ({b.students || 0} students)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
+
                 <button
                   onClick={() => setStudentModal({ data: null })}
                   className={btnPrimary}
@@ -3491,6 +3549,46 @@ const ManagerDashboard = () => {
                   + Add Student
                 </button>
               </div>
+
+              {/* Batch Summary Cards */}
+              {studentDept !== "All" && studentBatchId === "All" && (
+                <div className="bg-white rounded-xl border border-gray-200 p-4">
+                  <h3 className="font-bold text-[#004d5a] mb-3 flex items-center gap-2">
+                    <span>📁</span> Available Batches in {studentDept}
+                  </h3>
+                  {deptBatches.length === 0 ? (
+                    <p className="text-sm text-gray-500">
+                      No batches found in this department.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                      {deptBatches.map((b) => (
+                        <button
+                          key={b._id}
+                          onClick={() => setStudentBatchId(b._id)}
+                          className="text-left border border-gray-200 rounded-lg p-3 hover:border-[#006b7a] hover:bg-gray-50 transition"
+                        >
+                          <div className="flex justify-between items-start">
+                            <p className="font-semibold text-[#004d5a] truncate">
+                              {b.name}
+                            </p>
+                            <span className="bg-[#004d5a]/10 text-[#004d5a] text-xs font-bold px-2 py-0.5 rounded-full shrink-0">
+                              {b.students || 0} Students
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500 mt-1 truncate">
+                            {b.course}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1 truncate">
+                            📅 {b.schedule || "No schedule"}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-600 text-left">
@@ -3498,6 +3596,7 @@ const ManagerDashboard = () => {
                       <th className="px-4 py-3 font-semibold">Student</th>
                       <th className="px-4 py-3 font-semibold">Course</th>
                       <th className="px-4 py-3 font-semibold">Department</th>
+                      <th className="px-4 py-3 font-semibold">Batch</th>
                       <th className="px-4 py-3 font-semibold text-right">
                         Fee
                       </th>
@@ -3515,60 +3614,68 @@ const ManagerDashboard = () => {
                     {filteredStudents.length === 0 ? (
                       <tr>
                         <td
-                          colSpan="8"
+                          colSpan="9"
                           className="px-4 py-10 text-center text-gray-500"
                         >
-                          No students in this department.
+                          No students found for the selected filters.
                         </td>
                       </tr>
                     ) : (
-                      filteredStudents.map((s) => (
-                        <tr
-                          key={s._id || s.studentId}
-                          className="hover:bg-gray-50"
-                        >
-                          <td className="px-4 py-3">
-                            <p className="font-semibold text-gray-900">
-                              {s.name}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              ID: {s.studentId} • {s.phone}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {s.course}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {s.department || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {taka(s.courseFee)}
-                          </td>
-                          <td className="px-4 py-3 text-right text-green-700">
-                            {taka(s.paidAmount)}
-                          </td>
-                          <td className="px-4 py-3 text-right text-red-700 font-semibold">
-                            {taka(s.dueAmount)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge status={s.status || "Active"} />
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              onClick={() => setStudentModal({ data: s })}
-                              className="text-[#004d5a] font-semibold hover:underline mr-3"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => deleteStudent(s)}
-                              className="text-red-600 font-semibold hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
+                      filteredStudents.map((s) => {
+                        const batchObj = batches.find(
+                          (b) => String(b._id) === String(s.batchId),
+                        );
+                        return (
+                          <tr
+                            key={s._id || s.studentId}
+                            className="hover:bg-gray-50"
+                          >
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-gray-900">
+                                {s.name}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                ID: {s.studentId} • {s.phone}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 text-gray-600">
+                              {s.course}
+                            </td>
+                            <td className="px-4 py-3 text-gray-600">
+                              {s.department || "—"}
+                            </td>
+                            <td className="px-4 py-3 text-gray-600">
+                              {batchObj ? batchObj.name : s.batchId || "—"}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {taka(s.courseFee)}
+                            </td>
+                            <td className="px-4 py-3 text-right text-green-700">
+                              {taka(s.paidAmount)}
+                            </td>
+                            <td className="px-4 py-3 text-right text-red-700 font-semibold">
+                              {taka(s.dueAmount)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge status={s.status || "Active"} />
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                onClick={() => setStudentModal({ data: s })}
+                                className="text-[#004d5a] font-semibold hover:underline mr-3"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => deleteStudent(s)}
+                                className="text-red-600 font-semibold hover:underline"
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -3741,6 +3848,7 @@ const ManagerDashboard = () => {
                   tone="text-red-700"
                 />
               </div>
+
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
                 <div className="flex-1 max-w-xs">
                   <label className="block text-xs font-semibold text-gray-600 mb-1">
@@ -3763,6 +3871,7 @@ const ManagerDashboard = () => {
                   🔄 Refresh
                 </button>
               </div>
+
               <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-600 text-left">
@@ -4245,6 +4354,7 @@ const ManagerDashboard = () => {
                   Applicants ({applicants.length})
                 </button>
               </div>
+
               {recruitmentTab === "jobs" && (
                 <>
                   <div className="flex justify-end">
@@ -4302,6 +4412,7 @@ const ManagerDashboard = () => {
                   </div>
                 </>
               )}
+
               {recruitmentTab === "applicants" && (
                 <>
                   <div className="flex justify-end">
@@ -4829,6 +4940,7 @@ const ManagerDashboard = () => {
                   </button>
                 )}
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Stat label="Total" value={taka(monthTotal)} />
                 <Stat
@@ -4842,6 +4954,7 @@ const ManagerDashboard = () => {
                   tone="text-amber-700"
                 />
               </div>
+
               {activeStaff.length === 0 ? (
                 <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
                   No active staff.
@@ -5058,7 +5171,7 @@ const ManagerDashboard = () => {
         </main>
       </div>
 
-      {/* ===== MODALS === */}
+      {/* ===== MODALS ===== */}
       <Modal
         open={modal?.type === "staff-form"}
         onClose={() => setModal(null)}
@@ -5099,6 +5212,7 @@ const ManagerDashboard = () => {
           onSave={saveStudent}
           onCancel={() => setStudentModal(null)}
           saving={saving}
+          batches={batches}
         />
       </Modal>
 
@@ -5130,6 +5244,7 @@ const ManagerDashboard = () => {
                 {appointmentModal.data.service || "General Consultation"}
               </p>
             </div>
+
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 ["Phone", appointmentModal.data.phone],
@@ -5145,6 +5260,7 @@ const ManagerDashboard = () => {
                 </div>
               ))}
             </dl>
+
             {appointmentModal.data.message && (
               <div>
                 <p className="text-xs text-gray-500 mb-1">Message</p>
@@ -5153,6 +5269,7 @@ const ManagerDashboard = () => {
                 </p>
               </div>
             )}
+
             <div className="flex flex-wrap gap-2 pt-2 border-t">
               <a
                 href={`tel:${appointmentModal.data.phone}`}
