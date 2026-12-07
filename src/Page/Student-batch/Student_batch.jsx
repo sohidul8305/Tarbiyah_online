@@ -5204,7 +5204,7 @@ const ClassLMSView = ({ batchId, onBack, adminInfo, adminDepartment }) => {
         </div>
       )}
 
-      {/* Upload Material Modal */}
+      {/* Upload Materia Modal */}
       {showMaterialModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
