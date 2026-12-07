@@ -1056,15 +1056,15 @@ const ProfileSection = ({ role, title, person, onSave, onDelete, saving }) => {
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
         <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] h-24" />
         <div className="px-4 sm:px-8 pb-8">
-          <div className="-mt-12 flex flex-col sm:flex-row sm:items-end gap-4">
+          <div className="-mt-12 flex flex-col sm:flex-row sm:items-start gap-4">
             <div className="ring-4 ring-white rounded-full w-fit">
               <Avatar name={person.name} photo={person.photo} />
             </div>
-            <div className="sm:pb-2">
-              <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+            <div className="mt-4 sm:mt-14">
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
                 {person.name}
               </h2>
-              <p className="text-[#006b7a] font-medium">{title}</p>
+              <p className="text-[#006b7a] font-semibold mt-1">{title}</p>
             </div>
           </div>
           <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
@@ -3335,7 +3335,7 @@ const ManagerDashboard = () => {
                 photo={profiles.manager.photo}
                 size="w-9 h-9"
               />
-              <span className="hidden sm:block text-sm font-medium text-gray-700">
+              <span className="hidden sm:block text-sm font-medium text-gray-700 mt-30">
                 {profiles.manager.name}
               </span>
             </button>
@@ -5058,7 +5058,7 @@ const ManagerDashboard = () => {
         </main>
       </div>
 
-      {/* ===== MODALS ===== */}
+      {/* ===== MODALS === */}
       <Modal
         open={modal?.type === "staff-form"}
         onClose={() => setModal(null)}
