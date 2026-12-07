@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 
-const API = (import.meta.env.VITE_API_URL || "http://localhost:5010").replace(
-  /\/+$/,
-  "",
-);
+// ManagerDashboard.jsx এবং ManagerLogin.jsx উভয় ফাইলে এই লাইনটি পরিবর্তন করুন
+const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
 const TOKEN_KEY = "manager_token";
 const IMGBB_API_KEY = "04e65a8aceffe83ef37c4e484ac14d24";
 
