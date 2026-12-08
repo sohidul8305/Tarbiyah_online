@@ -1,7 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
+// Robust list extractor — handles {items}, {staff}, {data}, or raw array
+const pickItems = (res, key) => {
+  if (Array.isArray(res)) return res;
+  if (!res || typeof res !== "object") return [];
+  const keys = [
+    key,
+    "items",
+    "data",
+    "staff",
+    "students",
+    "teachers",
+    "batches",
+    "results",
+    "list",
+  ].filter(Boolean);
+  for (const k of keys) {
+    const v = res[k];
+    if (Array.isArray(v)) return v;
+    if (v && Array.isArray(v.items)) return v.items;
+  }
+  return [];
+};
 
+// Normalize staff field names (fallbacks for varied backend field names)
+const normStaff = (s) => ({
+  ...s,
+  name: s.name || s.fullName || s.staffName || "",
+  phone: s.phone || s.mobile || "",
+  designation: s.designation || s.role || "",
+  department: s.department || s.dept || "",
+});
 const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
 const TOKEN_KEY = "manager_token";
 const IMGBB_API_KEY = "04e65a8aceffe83ef37c4e484ac14d24";
@@ -379,8 +409,8 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
     if (!String(form.type || "").trim())
       return setErr("Staff type is required.");
     if (!form.designation.trim()) return setErr("Designation is required.");
-    if (form.salary.basic <= 0)
-      return setErr("Basic salary must be greater than 0.");
+    if (Object.values(form.salary).some((v) => Number(v) < 0))
+      return setErr("Salary values cannot be negative.");
     onSave({
       ...form,
       employeeId: String(form.employeeId || "").trim(),
@@ -753,6 +783,112 @@ const StaffForm = ({ initial, onSave, onCancel, saving }) => {
         </button>
       </div>
     </form>
+  );
+};
+
+// ===== staff details (view) =====
+const StaffDetails = ({ s, onEdit, onDelete, onClose }) => {
+  const sections = [
+    [
+      "Basic Information",
+      [
+        ["Employee ID", s.employeeId],
+        ["Full Name", s.name],
+        ["Staff Type", staffTypeLabel(s)],
+        ["Designation", s.designation],
+        ["Department", s.department],
+        ["Father's / Guardian's Name", s.fatherName],
+        ["Date of Birth", s.dob && fmtDate(s.dob)],
+        ["NID", s.nid],
+        ["Blood Group", s.bloodGroup],
+        ["Phone", s.phone],
+        ["Emergency Contact", s.emergencyContact],
+        ["Email", s.email],
+      ],
+    ],
+    [
+      "Employment Details",
+      [
+        ["Employment Type", s.employmentType],
+        ["Join Date", s.joinDate && fmtDate(s.joinDate)],
+        ["Qualification", s.qualification],
+        ["Experience", s.experienceYears ? `${s.experienceYears} years` : ""],
+        ["Working Hours", s.workingHours],
+        ["Status", s.status],
+        ["Remarks", s.remarks],
+      ],
+    ],
+    [
+      "Salary (Monthly)",
+      [
+        ["Basic", taka(s.salary?.basic)],
+        ["House Rent", taka(s.salary?.houseRent)],
+        ["Transport", taka(s.salary?.transport)],
+        ["Medical", taka(s.salary?.medical)],
+        ["Other Allowance", taka(s.salary?.otherAllowance)],
+        ["Gross Salary", taka(salaryGross(s.salary))],
+      ],
+    ],
+    [
+      "Bank Details",
+      [
+        ["Account Name", s.bank?.accountName],
+        ["Account Number", s.bank?.accountNumber],
+        ["Bank Name", s.bank?.bankName],
+        ["Branch", s.bank?.branch],
+        ["Routing Number", s.bank?.routingNumber],
+      ],
+    ],
+  ];
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-4">
+        <Avatar name={s.name} photo={s.photo} size="w-16 h-16" />
+        <div>
+          <h3 className="text-xl font-bold text-gray-900">{s.name}</h3>
+          <p className="text-sm text-gray-500">
+            {s.designation || "—"} • {s.department || "—"}
+          </p>
+          <div className="mt-1">
+            <Badge status={s.status} />
+          </div>
+        </div>
+      </div>
+      {sections.map(([title, rows]) => (
+        <div key={title}>
+          <h4 className="text-sm font-bold text-[#004d5a] mb-2">{title}</h4>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+            {rows.map(([k, v]) => (
+              <div key={k} className="border-b border-gray-100 pb-1.5">
+                <dt className="text-xs text-gray-500">{k}</dt>
+                <dd className="text-sm font-medium text-gray-900 break-words">
+                  {v || "—"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+      {s.notes && (
+        <div>
+          <h4 className="text-sm font-bold text-[#004d5a] mb-2">Notes</h4>
+          <p className="text-sm text-gray-700 whitespace-pre-wrap bg-gray-50 border border-gray-200 rounded-lg p-3">
+            {s.notes}
+          </p>
+        </div>
+      )}
+      <div className="flex gap-3 pt-2 border-t border-gray-200">
+        <button onClick={onEdit} className={btnPrimary}>
+          Edit
+        </button>
+        <button onClick={onDelete} className={btnDanger}>
+          Delete
+        </button>
+        <button onClick={onClose} className={btnOutline}>
+          Close
+        </button>
+      </div>
+    </div>
   );
 };
 
@@ -1281,6 +1417,195 @@ const BatchFormModal = ({ initial, onSave, onCancel, saving }) => {
         </button>
       </div>
     </form>
+  );
+};
+
+const StaffDirectoryTab = ({
+  staff,
+  staffMeta,
+  loading,
+  loadAll,
+  staffSearch,
+  setStaffSearch,
+  staffDeptFilter,
+  setStaffDeptFilter,
+  staffEmpFilter,
+  setStaffEmpFilter,
+  staffStatusFilter,
+  setStaffStatusFilter,
+  setModal,
+  deleteStaff,
+}) => {
+  const filtered = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    return staff.filter((s) => {
+      if (staffDeptFilter !== "All" && s.department !== staffDeptFilter)
+        return false;
+      if (staffEmpFilter !== "All" && s.employmentType !== staffEmpFilter)
+        return false;
+      if (staffStatusFilter !== "All" && s.status !== staffStatusFilter)
+        return false;
+      if (!q) return true;
+      return (
+        (s.name || "").toLowerCase().includes(q) ||
+        (s.employeeId || "").toLowerCase().includes(q) ||
+        (s.designation || "").toLowerCase().includes(q) ||
+        (s.phone || "").toLowerCase().includes(q) ||
+        (s.email || "").toLowerCase().includes(q)
+      );
+    });
+  }, [staff, staffSearch, staffDeptFilter, staffEmpFilter, staffStatusFilter]);
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+        <input
+          value={staffSearch}
+          onChange={(e) => setStaffSearch(e.target.value)}
+          placeholder="Search name, ID, phone, email…"
+          className={`${inputCls} sm:max-w-xs`}
+        />
+        <select
+          value={staffDeptFilter}
+          onChange={(e) => setStaffDeptFilter(e.target.value)}
+          className={`${inputCls} sm:w-44`}
+        >
+          <option value="All">All Departments</option>
+          {DEPARTMENTS.map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+          <option>Administration</option>
+          <option>Accounts</option>
+          <option>Support</option>
+        </select>
+        <select
+          value={staffEmpFilter}
+          onChange={(e) => setStaffEmpFilter(e.target.value)}
+          className={`${inputCls} sm:w-40`}
+        >
+          <option value="All">All Types</option>
+          {EMPLOYMENT_TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <select
+          value={staffStatusFilter}
+          onChange={(e) => setStaffStatusFilter(e.target.value)}
+          className={`${inputCls} sm:w-36`}
+        >
+          <option value="All">All Status</option>
+          <option>Active</option>
+          <option>Inactive</option>
+        </select>
+        <button
+          onClick={() => loadAll()}
+          className={btnOutline}
+          disabled={loading}
+        >
+          🔄 Refresh
+        </button>
+        <button
+          onClick={() => setModal({ type: "staff", data: null })}
+          className={`${btnPrimary} ml-auto`}
+        >
+          + Add Staff
+        </button>
+      </div>
+
+      {/* Count */}
+      <p className="text-sm text-gray-500">
+        Showing <b>{filtered.length}</b> of <b>{staff.length}</b>
+        {staffMeta?.source && (
+          <span className="ml-2 text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+            source: {staffMeta.source}
+          </span>
+        )}
+        {staffMeta?.collection && (
+          <span className="ml-1 text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+            {staffMeta.collection}
+          </span>
+        )}
+      </p>
+
+      {/* Loading */}
+      {loading && staff.length === 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
+          Loading staff…
+        </div>
+      )}
+
+      {/* Empty */}
+      {!loading && staff.length === 0 && (
+        <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+          <p className="text-gray-700 font-semibold">No staff found</p>
+          <p className="text-sm text-gray-400 mt-1">
+            Browser console-এ{" "}
+            <code className="bg-gray-100 px-1">[/staff raw]</code> log check
+            করো।
+          </p>
+        </div>
+      )}
+
+      {/* Grid */}
+      {filtered.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((s) => (
+            <div
+              key={s._id}
+              className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col"
+            >
+              <div className="flex items-center gap-3">
+                <Avatar name={s.name} photo={s.photo} size="w-14 h-14" />
+                <div className="min-w-0">
+                  <p className="font-bold text-gray-900 truncate">
+                    {s.name || "—"}
+                  </p>
+                  <p className="text-xs text-gray-500 truncate">
+                    {s.designation || "—"} • {s.department || "—"}
+                  </p>
+                  <div className="mt-1 flex gap-1 flex-wrap">
+                    <Badge status={s.status} />
+                    {s.employeeId && (
+                      <span className="text-[10px] font-mono bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
+                        {s.employeeId}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <dl className="mt-3 text-xs space-y-1 text-gray-600">
+                {s.phone && <div>📞 {s.phone}</div>}
+                {s.email && <div className="truncate">✉ {s.email}</div>}
+                {s.employmentType && <div>💼 {s.employmentType}</div>}
+              </dl>
+
+              <div className="mt-3 pt-3 border-t border-gray-100 flex gap-3">
+                <button
+                  onClick={() => setModal({ type: "view-staff", data: s })}
+                  className="text-xs font-semibold text-[#004d5a] hover:underline"
+                >
+                  View
+                </button>
+                <button
+                  onClick={() => setModal({ type: "staff", data: s })}
+                  className="text-xs font-semibold text-[#004d5a] hover:underline"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => deleteStaff(s)}
+                  className="text-xs font-semibold text-red-600 hover:underline ml-auto"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -2703,6 +3028,13 @@ const ManagerDashboard = () => {
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
 
+  // Staff Directory filters
+  const [staffSearch, setStaffSearch] = useState("");
+  const [staffMeta, setStaffMeta] = useState(undefined);
+  const [staffDeptFilter, setStaffDeptFilter] = useState("All");
+  const [staffEmpFilter, setStaffEmpFilter] = useState("All");
+  const [staffStatusFilter, setStaffStatusFilter] = useState("All");
+
   // Filter states
   const [studentDept, setStudentDept] = useState("All");
   const [studentBatchId, setStudentBatchId] = useState("All");
@@ -2785,11 +3117,11 @@ const ManagerDashboard = () => {
           docs,
           anns,
         ] = await Promise.all([
-          api("/profile"),
-          api("/staff"),
-          api(`/payroll?month=${m}`),
-          api("/history"),
-          api(`/reports?year=${m.slice(0, 4)}`),
+          api("/profile").catch(() => ({ manager: null, chairman: null })),
+          api("/staff"), // ← critical
+          api(`/payroll?month=${m}`).catch(() => ({ payroll: {} })),
+          api("/history").catch(() => ({ items: [] })),
+          api(`/reports?year=${m.slice(0, 4)}`).catch(() => ({ months: [] })),
           api("/settings").catch(() => null),
           api("/students").catch(() => ({ items: [] })),
           api("/teachers").catch(() => ({ items: [] })),
@@ -2809,27 +3141,36 @@ const ManagerDashboard = () => {
           api("/documents").catch(() => ({ items: [] })),
           api("/announcements").catch(() => ({ items: [] })),
         ]);
-        setProfiles(p);
-        setStaff(s.items || []);
-        setPayroll(pay.payroll || {});
-        setHistory(hist.items || []);
-        setReports(rep.months || []);
-        if (st) setSettings(st);
-        setStudents(stu.items || []);
-        setTeachers(tea.items || []);
-        setBatches(bat.items || []);
-        setNotifications(notif.items || []);
+
+        console.log("[/staff raw]", s); // ← debug (পরে সরাতে পারো)
+
+        setProfiles(p || { manager: null, chairman: null });
+
+        // ✅ Staff — MongoDB staff_seed থেকে
+        const staffList = pickItems(s, "staff").map(normStaff);
+        setStaff(staffList);
+        setStaffMeta(s?.meta || { total: staffList.length });
+
+        setPayroll(pay?.payroll || {});
+        setHistory(pickItems(hist));
+        setReports(rep?.months || []);
+        if (st) setSettings((prev) => ({ ...prev, ...st }));
+
+        setStudents(pickItems(stu));
+        setTeachers(pickItems(tea));
+        setBatches(pickItems(bat));
+        setNotifications(pickItems(notif));
         setFinance(fin);
         setAttendance(att);
-        setAppointments(apt.items || []);
-        setAttendanceRecords(attRecords.items || []);
-        setLeaves(lv.items || []);
-        setPerformance(perf.items || []);
-        setJobs(jb.items || []);
-        setApplicants(appl.items || []);
-        setTrainings(trn.items || []);
-        setDocuments(docs.items || []);
-        setAnnouncements(anns.items || []);
+        setAppointments(pickItems(apt));
+        setAttendanceRecords(pickItems(attRecords));
+        setLeaves(pickItems(lv));
+        setPerformance(pickItems(perf));
+        setJobs(pickItems(jb));
+        setApplicants(pickItems(appl));
+        setTrainings(pickItems(trn));
+        setDocuments(pickItems(docs));
+        setAnnouncements(pickItems(anns));
       } catch (err) {
         handleErr(err);
       } finally {
@@ -3507,6 +3848,37 @@ const ManagerDashboard = () => {
   };
 
   const activeStaff = staff.filter((s) => s.status === "Active");
+  const staffDepartments = [
+    ...new Set(
+      staff.map((s) => String(s.department || "").trim()).filter(Boolean),
+    ),
+  ].sort();
+  const filteredStaff = staff.filter((s) => {
+    if (staffDeptFilter !== "All" && (s.department || "") !== staffDeptFilter)
+      return false;
+    if (staffEmpFilter !== "All" && (s.employmentType || "") !== staffEmpFilter)
+      return false;
+    if (staffStatusFilter !== "All" && (s.status || "") !== staffStatusFilter)
+      return false;
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [
+      s.employeeId,
+      s.name,
+      s.designation,
+      s.department,
+      s.phone,
+      s.email,
+      s.remarks,
+      s.bank?.accountName,
+      s.bank?.accountNumber,
+      s.bank?.bankName,
+    ].some((v) =>
+      String(v || "")
+        .toLowerCase()
+        .includes(q),
+    );
+  });
   const monthPay = Object.values(payroll);
   const monthTotal = monthPay.reduce((a, p) => a + payrollCalc(p).net, 0);
   const monthPaid = monthPay
@@ -5077,21 +5449,151 @@ const ManagerDashboard = () => {
 
           {/* ===== STAFF ===== */}
           {tab === "staff" && (
-            <div className="space-y-5">
-              <div className="flex justify-between items-center">
-                <p className="text-sm text-gray-600">
-                  {staff.length} total staff
-                </p>
-                <button
-                  onClick={() => setModal({ type: "staff-form", data: null })}
-                  className={btnPrimary}
-                >
-                  + Add Staff
-                </button>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Stat label="Total Staff" value={staff.length} />
+                <Stat
+                  label="Active"
+                  value={activeStaff.length}
+                  tone="text-green-700"
+                />
+                <Stat
+                  label="Full-time"
+                  value={
+                    staff.filter((s) => s.employmentType === "Full-time").length
+                  }
+                  tone="text-blue-700"
+                />
+                <Stat
+                  label="Part-time"
+                  value={
+                    staff.filter((s) => s.employmentType === "Part-time").length
+                  }
+                  tone="text-amber-700"
+                />
               </div>
-              {staff.length === 0 ? (
+
+              <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-end gap-3">
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Search
+                  </label>
+                  <input
+                    value={staffSearch}
+                    onChange={(e) => setStaffSearch(e.target.value)}
+                    placeholder="Name, Employee ID, phone, email, bank..."
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Department
+                  </label>
+                  <select
+                    value={staffDeptFilter}
+                    onChange={(e) => setStaffDeptFilter(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All Departments</option>
+                    {staffDepartments.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Employment Type
+                  </label>
+                  <select
+                    value={staffEmpFilter}
+                    onChange={(e) => setStaffEmpFilter(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All</option>
+                    {EMPLOYMENT_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={staffStatusFilter}
+                    onChange={(e) => setStaffStatusFilter(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="All">All</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => loadAll(month)} className={btnOutline}>
+                    🔄 Refresh
+                  </button>
+                  <button
+                    onClick={() => setModal({ type: "staff-form", data: null })}
+                    className={btnPrimary}
+                  >
+                    + Add Staff
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-600">
+                Showing {filteredStaff.length} of {staff.length} staff
+              </p>
+
+              {staffMeta === null && (
+                <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
+                  ⚠️ The server is running an old backend version, so this list
+                  is not coming from MongoDB. Replace routes/manager.js on the
+                  server and restart the backend.
+                </div>
+              )}
+              {staffMeta && (
+                <div
+                  className={`text-xs px-3 py-2 rounded-lg border ${
+                    staffMeta.source === "mongodb" && !staffMeta.error
+                      ? "text-gray-600 bg-gray-50 border-gray-200"
+                      : "text-amber-800 bg-amber-50 border-amber-200"
+                  }`}
+                >
+                  {staffMeta.source === "mongodb" ? (
+                    <>
+                      Data source: MongoDB → database{" "}
+                      <b>{staffMeta.db || "?"}</b>, collection{" "}
+                      <b>{staffMeta.collection}</b> ({staffMeta.count} records)
+                    </>
+                  ) : (
+                    <>Data source: local JSON file (MongoDB not connected)</>
+                  )}
+                  {staffMeta.error && <> — error: {staffMeta.error}</>}
+                  {(staffMeta.otherStaffCollections || []).some(
+                    (c) => c.count > 0,
+                  ) && (
+                    <div className="mt-1 text-amber-800">
+                      Other staff collections in this database:{" "}
+                      {staffMeta.otherStaffCollections
+                        .filter((c) => c.count > 0)
+                        .map((c) => `${c.name} (${c.count})`)
+                        .join(", ")}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {filteredStaff.length === 0 ? (
                 <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                  No staff yet.
+                  {staff.length === 0
+                    ? "No staff yet."
+                    : "No staff match the selected filters."}
                 </div>
               ) : (
                 <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
@@ -5108,6 +5610,9 @@ const ManagerDashboard = () => {
                         </th>
                         <th className="px-4 py-3 font-semibold">Email</th>
                         <th className="px-4 py-3 font-semibold">Join Date</th>
+                        <th className="px-4 py-3 font-semibold">
+                          Employment Type
+                        </th>
                         <th className="px-4 py-3 font-semibold">Status</th>
                         <th className="px-4 py-3 font-semibold">Remarks</th>
                         <th className="px-4 py-3 font-semibold">
@@ -5120,7 +5625,7 @@ const ManagerDashboard = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {staff.map((s) => (
+                      {filteredStaff.map((s) => (
                         <tr key={s._id} className="hover:bg-gray-50">
                           <td className="px-4 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">
                             {s.employeeId || "—"}
@@ -5155,6 +5660,9 @@ const ManagerDashboard = () => {
                           <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                             {s.joinDate ? fmtDate(s.joinDate) : "—"}
                           </td>
+                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                            {s.employmentType || "—"}
+                          </td>
                           <td className="px-4 py-3">
                             <Badge status={s.status} />
                           </td>
@@ -5165,13 +5673,23 @@ const ManagerDashboard = () => {
                             {s.remarks || "—"}
                           </td>
                           <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.bank?.accountNumber ? (
+                            {s.bank?.accountNumber ||
+                            s.bank?.accountName ||
+                            s.bank?.bankName ? (
                               <>
                                 <p className="font-medium text-gray-800">
-                                  {s.bank.accountNumber}
+                                  {s.bank.accountNumber ||
+                                    s.bank.accountName ||
+                                    s.bank.bankName}
                                 </p>
                                 <p className="text-xs text-gray-500">
-                                  {[s.bank.bankName, s.bank.branch]
+                                  {[
+                                    s.bank.accountNumber && s.bank.accountName,
+                                    s.bank.accountNumber || s.bank.accountName
+                                      ? s.bank.bankName
+                                      : "",
+                                    s.bank.branch,
+                                  ]
                                     .filter(Boolean)
                                     .join(", ")}
                                 </p>
@@ -5184,6 +5702,14 @@ const ManagerDashboard = () => {
                             {taka(salaryGross(s.salary))}
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              onClick={() =>
+                                setModal({ type: "staff-view", data: s })
+                              }
+                              className="text-gray-600 font-semibold hover:underline mr-3"
+                            >
+                              View
+                            </button>
                             <button
                               onClick={() =>
                                 setModal({ type: "staff-form", data: s })
@@ -5474,6 +6000,24 @@ const ManagerDashboard = () => {
       </div>
 
       {/* ===== MODALS ===== */}
+      <Modal
+        open={modal?.type === "staff-view"}
+        onClose={() => setModal(null)}
+        title="Staff Details"
+      >
+        {modal?.type === "staff-view" && (
+          <StaffDetails
+            s={modal.data}
+            onEdit={() => setModal({ type: "staff-form", data: modal.data })}
+            onDelete={() => {
+              setModal(null);
+              deleteStaff(modal.data);
+            }}
+            onClose={() => setModal(null)}
+          />
+        )}
+      </Modal>
+
       <Modal
         open={modal?.type === "staff-form"}
         onClose={() => setModal(null)}
