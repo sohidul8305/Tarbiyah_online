@@ -170,6 +170,7 @@ const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Freelance"];
 
 const MENU = [
+  { key: "manager", label: "Profile" },
   { key: "overview", label: "Overview" },
   { key: "students", label: "Students" },
   { key: "teachers", label: "Teachers" },
@@ -188,8 +189,6 @@ const MENU = [
   { key: "history", label: "Payment History" },
   { key: "reports", label: "Reports" },
   { key: "settings", label: "Settings" },
-  { key: "manager", label: "Manager Profile" },
-  { key: "chairman", label: "Chairman Profile" },
 ];
 
 // ===== small UI =====
