@@ -184,6 +184,8 @@ import Teacher_payment from "../Page/Teacher_payment/Teacher_payment";
 import TeacherDashboard from "../Page/Dashboard/TeacherDashboard";
 import ManagerLogin from "../Page/ManagerLogin/ManagerLogin";
 import ManagerDashboard from "../Page/ManagerDashboard/ManagerDashboard";
+import Chairman_login from "../Page/Chairman_login/Chairman_login";
+import Chairman_dashboard from "../Page/Chairman_dashboard/Chairman_dashboard";
 
 // Course_kids_tajweed_enrollbnagla.jsx;
 //
@@ -646,6 +648,14 @@ export const router = createBrowserRouter([
   {
     path: "/manager-dashboard",
     element: <ManagerDashboard />,
+  },
+  {
+    path: "/chairman-login",
+    element: <Chairman_login></Chairman_login>,
+  },
+  {
+    path: "/chairman-dashboard",
+    element: <Chairman_dashboard></Chairman_dashboard>,
   },
 
   // ==========================================
