@@ -9,6 +9,7 @@ import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
 const API_PREFIX = "/api/manager";
 const TOKEN_KEY = "manager_token";
+const IMGBB_API_KEY = "e9a81b482753e6d60c3868b8c598b1d8";
 
 /* ============================================================
    TOKEN / HTTP
@@ -44,6 +45,37 @@ async function api(path, options = {}) {
   }
   if (!res.ok) throw new Error(data.message || `Server error (${res.status})`);
   return data;
+}
+
+/* ============================================================
+   IMAGE UPLOAD — ImgBB
+   ============================================================ */
+async function uploadImageToImgBB(file) {
+  if (!file) throw new Error("No file provided");
+  if (!file.type.startsWith("image/"))
+    throw new Error("Only image files are allowed");
+  if (file.size > 5 * 1024 * 1024)
+    throw new Error("Image must be smaller than 5 MB");
+
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const res = await fetch(
+    `https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`,
+    { method: "POST", body: formData },
+  );
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    console.error("ImgBB Upload Error:", data);
+    throw new Error(data?.error?.message || `Upload failed (${res.status})`);
+  }
+
+  if (!data.success || !data.data?.url)
+    throw new Error(data?.error?.message || "Upload failed");
+
+  return data.data.url;
 }
 
 /* ============================================================
@@ -144,7 +176,11 @@ const staffTypeLabel = (s) => {
 const DEPARTMENTS = ["Quran Studies", "Elders", "Diploma", "Alimiya"];
 const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Freelance"];
 
+/* ============================================================
+   MENU — Profile at the top ✅ (no Logout item here)
+   ============================================================ */
 const MENU = [
+  { key: "profile", label: "Profile" },
   { key: "overview", label: "Overview" },
   { key: "students", label: "Students" },
   { key: "teachers", label: "Teachers" },
@@ -259,6 +295,10 @@ const inputCls =
   "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#006b7a] focus:border-transparent";
 const btnOutline =
   "px-4 py-2 rounded-lg border border-gray-300 font-semibold text-gray-700 hover:bg-gray-50";
+const btnPrimary =
+  "bg-[#004d5a] text-white font-semibold px-4 py-2 rounded-lg hover:bg-[#003842] disabled:opacity-60";
+const btnDanger =
+  "px-4 py-2 rounded-lg border border-red-300 text-red-700 font-semibold hover:bg-red-50";
 
 const KV = ({ k, v, wide }) => (
   <div
@@ -272,6 +312,239 @@ const KV = ({ k, v, wide }) => (
 );
 
 /* ============================================================
+   PHOTO UPLOADER
+   ============================================================ */
+const PhotoUploader = ({ name, photo, onChange }) => {
+  const [uploading, setUploading] = useState(false);
+  const [err, setErr] = useState("");
+  const handle = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErr("");
+    setUploading(true);
+    try {
+      const url = await uploadImageToImgBB(file);
+      onChange(url);
+    } catch (error) {
+      setErr(error.message || "Upload failed");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+  return (
+    <div className="flex items-center gap-4 flex-wrap">
+      <div className="relative">
+        <Avatar name={name} photo={photo} size="w-20 h-20" />
+        {uploading && (
+          <div className="absolute inset-0 rounded-full bg-black/60 flex items-center justify-center text-white text-xs font-semibold">
+            Uploading...
+          </div>
+        )}
+      </div>
+      <div className="space-y-1">
+        <label
+          className={`inline-block cursor-pointer text-sm font-semibold text-[#004d5a] hover:underline ${uploading ? "opacity-50 pointer-events-none" : ""}`}
+        >
+          {uploading ? "Uploading..." : photo ? "Change photo" : "Upload photo"}
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handle}
+            className="hidden"
+            disabled={uploading}
+          />
+        </label>
+        {photo && !uploading && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="block text-xs text-red-600 hover:underline"
+          >
+            Remove photo
+          </button>
+        )}
+        {err && <p className="text-xs text-red-600 font-medium">{err}</p>}
+        <p className="text-xs text-gray-400">JPG/PNG, max 5 MB</p>
+      </div>
+    </div>
+  );
+};
+
+/* ============================================================
+   PROFILE SECTION
+   ============================================================ */
+const EMPTY_PROFILE = {
+  name: "",
+  email: "",
+  phone: "",
+  designation: "",
+  address: "",
+  photo: "",
+  message: "",
+  joinedAt: "",
+};
+
+const ProfileSection = ({ person, onSave, onDelete, saving }) => {
+  const [mode, setMode] = useState("view");
+  const [form, setForm] = useState(person || EMPTY_PROFILE);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    setForm(person || EMPTY_PROFILE);
+  }, [person]);
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!form.name?.trim()) return setErr("Name is required.");
+    const ok = await onSave(form, !!person);
+    if (ok) setMode("view");
+  };
+
+  if (mode === "form") {
+    return (
+      <div className="space-y-4 max-w-3xl">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+          <h3 className="font-bold text-[#004d5a] text-lg">
+            {person ? "Edit Chairman Profile" : "Create Chairman Profile"}
+          </h3>
+          {err && (
+            <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+              {err}
+            </div>
+          )}
+          <div>
+            <h4 className="text-sm font-bold text-[#004d5a] mb-2">Photo</h4>
+            <PhotoUploader
+              name={form.name}
+              photo={form.photo}
+              onChange={(url) => setForm((f) => ({ ...f, photo: url }))}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              ["name", "Full Name *", "text"],
+              ["email", "Email", "email"],
+              ["phone", "Phone", "tel"],
+              ["designation", "Designation", "text"],
+              ["joinedAt", "Joined Date", "date"],
+              ["address", "Address", "text"],
+            ].map(([k, l, t]) => (
+              <div key={k}>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {l}
+                </label>
+                <input
+                  type={t}
+                  value={form[k] || ""}
+                  onChange={set(k)}
+                  className={inputCls}
+                />
+              </div>
+            ))}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Bio / Message
+            </label>
+            <textarea
+              rows={4}
+              value={form.message || ""}
+              onChange={set("message")}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex gap-3 pt-2 border-t">
+            <button
+              type="button"
+              onClick={submit}
+              disabled={saving}
+              className={btnPrimary}
+            >
+              {saving ? "Saving..." : "Save Profile"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("view")}
+              className={btnOutline}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!person) {
+    return (
+      <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center max-w-3xl">
+        <p className="text-gray-700 font-semibold">No chairman profile yet</p>
+        <button
+          onClick={() => setMode("form")}
+          className="mt-4 bg-[#004d5a] text-white font-semibold px-5 py-2 rounded-lg"
+        >
+          + Create Chairman Profile
+        </button>
+      </div>
+    );
+  }
+
+  const rows = [
+    ["Email", person.email],
+    ["Phone", person.phone],
+    ["Designation", person.designation],
+    ["Address", person.address],
+    ["Joined", person.joinedAt && fmtDate(person.joinedAt)],
+  ].filter(([, v]) => v);
+
+  return (
+    <div className="space-y-4 max-w-3xl">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+        <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] h-24" />
+        <div className="px-4 sm:px-8 pb-8">
+          <div className="-mt-12 flex flex-col sm:flex-row sm:items-start gap-4">
+            <div className="ring-4 ring-white rounded-full w-fit">
+              <Avatar name={person.name} photo={person.photo} />
+            </div>
+            <div className="mt-4 sm:mt-14">
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                {person.name}
+              </h2>
+              <p className="text-[#006b7a] font-semibold mt-1">Chairman</p>
+            </div>
+          </div>
+          <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+            {rows.map(([k, v]) => (
+              <div key={k} className="border-b border-gray-100 pb-3">
+                <dt className="text-sm text-gray-500">{k}</dt>
+                <dd className="font-medium text-gray-900 break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {person.message && (
+            <p className="mt-6 text-gray-600 leading-relaxed whitespace-pre-wrap">
+              {person.message}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex gap-3">
+        <button onClick={() => setMode("form")} className={btnPrimary}>
+          Edit Profile
+        </button>
+        <button onClick={onDelete} className={btnDanger}>
+          Delete Profile
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/* ============================================================
    MAIN COMPONENT
    ============================================================ */
 const Chairman_dashboard = () => {
@@ -280,6 +553,7 @@ const Chairman_dashboard = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [month, setMonth] = useState(currentMonth());
 
+  const [profiles, setProfiles] = useState({ manager: null, chairman: null });
   const [staff, setStaff] = useState([]);
   const [payroll, setPayroll] = useState({});
   const [history, setHistory] = useState([]);
@@ -304,7 +578,9 @@ const Chairman_dashboard = () => {
   const [announcements, setAnnouncements] = useState([]);
 
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [modal, setModal] = useState(null);
 
   // filters
@@ -323,6 +599,11 @@ const Chairman_dashboard = () => {
   const [leaveStatus, setLeaveStatus] = useState("All");
   const [recruitmentTab, setRecruitmentTab] = useState("jobs");
 
+  const flash = (m) => {
+    setNotice(m);
+    setTimeout(() => setNotice(""), 3000);
+  };
+
   const handleErr = useCallback(
     (err) => {
       if (err.code === 401) {
@@ -333,6 +614,7 @@ const Chairman_dashboard = () => {
     [navigate],
   );
 
+  /* ✅ LOGOUT — inside component */
   const logout = useCallback(() => {
     clearToken();
     navigate("/", { replace: true });
@@ -345,6 +627,7 @@ const Chairman_dashboard = () => {
       setError("");
       try {
         const [
+          p,
           s,
           pay,
           hist,
@@ -365,6 +648,7 @@ const Chairman_dashboard = () => {
           docs,
           anns,
         ] = await Promise.all([
+          api("/profile").catch(() => ({ manager: null, chairman: null })),
           api("/staff").catch(() => ({ items: [] })),
           api(`/payroll?month=${m}`).catch(() => ({ payroll: {} })),
           api("/history").catch(() => ({ items: [] })),
@@ -388,6 +672,7 @@ const Chairman_dashboard = () => {
           api("/announcements").catch(() => ({ items: [] })),
         ]);
 
+        setProfiles(p || { manager: null, chairman: null });
         setStaff(pickItems(s, "staff").map(normStaff));
         setPayroll(pay?.payroll || {});
         setHistory(pickItems(hist));
@@ -423,6 +708,56 @@ const Chairman_dashboard = () => {
     }
     loadAll(month);
   }, [navigate, month, loadAll]);
+
+  /* ============================================================
+     PROFILE — SAVE / DELETE
+     ============================================================ */
+  const saveProfile = async (data, exists) => {
+    setSaving(true);
+    setError("");
+    try {
+      const payload = {
+        name: String(data.name || "").trim(),
+        email: String(data.email || "").trim(),
+        phone: String(data.phone || "").trim(),
+        designation: String(data.designation || "").trim(),
+        address: String(data.address || "").trim(),
+        photo: String(data.photo || "").trim(),
+        message: String(data.message || "").trim(),
+        joinedAt: data.joinedAt || "",
+      };
+      const res = exists
+        ? await api("/profile/chairman", {
+            method: "PUT",
+            body: JSON.stringify(payload),
+          })
+        : await api("/profile/chairman", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+      const updated = res.profile || payload;
+      setProfiles((prev) => ({ ...prev, chairman: updated }));
+      flash(exists ? "Profile updated." : "Profile created.");
+      return true;
+    } catch (err) {
+      handleErr(err);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteProfile = async () => {
+    if (!window.confirm("Delete chairman profile? This cannot be undone."))
+      return;
+    try {
+      await api("/profile/chairman", { method: "DELETE" });
+      setProfiles((prev) => ({ ...prev, chairman: null }));
+      flash("Profile deleted.");
+    } catch (err) {
+      handleErr(err);
+    }
+  };
 
   /* ============================================================
      DERIVED DATA
@@ -553,6 +888,24 @@ const Chairman_dashboard = () => {
   );
 
   /* ============================================================
+     PROFILE TAB
+     ============================================================ */
+  const ProfileTab = (
+    <div className="space-y-4">
+      <SectionHeader
+        title="Chairman Profile"
+        subtitle="Your personal information"
+      />
+      <ProfileSection
+        person={profiles.chairman}
+        onSave={saveProfile}
+        onDelete={deleteProfile}
+        saving={saving}
+      />
+    </div>
+  );
+
+  /* ============================================================
      OVERVIEW
      ============================================================ */
   const OverviewTab = (
@@ -561,7 +914,6 @@ const Chairman_dashboard = () => {
         title="Institution Overview"
         subtitle={`Snapshot for ${monthLabel(month)}`}
       />
-
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat
           label="Students"
@@ -596,7 +948,6 @@ const Chairman_dashboard = () => {
           tone="text-red-700"
         />
       </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <h3 className="font-bold text-[#004d5a] mb-3">
@@ -611,7 +962,6 @@ const Chairman_dashboard = () => {
             ))}
           </div>
         </div>
-
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <h3 className="font-bold text-[#004d5a] mb-3">Finance Summary</h3>
           <div className="space-y-2 text-sm">
@@ -633,7 +983,6 @@ const Chairman_dashboard = () => {
             </div>
           </div>
         </div>
-
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <div className="flex justify-between mb-3">
             <h3 className="font-bold text-[#004d5a]">Notifications</h3>
@@ -665,7 +1014,6 @@ const Chairman_dashboard = () => {
           )}
         </div>
       </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <h3 className="font-bold text-[#004d5a] mb-3">
@@ -704,7 +1052,6 @@ const Chairman_dashboard = () => {
             </div>
           )}
         </div>
-
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <h3 className="font-bold text-[#004d5a] mb-3">
             Recent Leave Requests
@@ -732,7 +1079,6 @@ const Chairman_dashboard = () => {
           )}
         </div>
       </div>
-
       <div className="bg-white rounded-xl border border-gray-200 p-4">
         <h3 className="font-bold text-[#004d5a] mb-3">Recent Announcements</h3>
         {announcements.length === 0 ? (
@@ -757,7 +1103,7 @@ const Chairman_dashboard = () => {
   );
 
   /* ============================================================
-     STUDENTS — with detail modal
+     STUDENTS
      ============================================================ */
   const StudentsTab = (
     <div className="space-y-4">
@@ -852,7 +1198,7 @@ const Chairman_dashboard = () => {
   );
 
   /* ============================================================
-     TEACHERS — with detail modal
+     TEACHERS
      ============================================================ */
   const TeachersTab = (
     <div className="space-y-4">
@@ -925,7 +1271,7 @@ const Chairman_dashboard = () => {
   );
 
   /* ============================================================
-     BATCHES — with detail modal
+     BATCHES
      ============================================================ */
   const BatchesTab = (
     <div className="space-y-4">
@@ -1083,7 +1429,7 @@ const Chairman_dashboard = () => {
   );
 
   /* ============================================================
-     PAYROLL — with salary slip view
+     PAYROLL
      ============================================================ */
   const PayrollTab = (
     <div className="space-y-4">
@@ -1499,7 +1845,6 @@ const Chairman_dashboard = () => {
           Applicants ({applicants.length})
         </button>
       </div>
-
       {recruitmentTab === "jobs" &&
         (jobs.length === 0 ? (
           <Empty msg="No jobs posted" />
@@ -1531,7 +1876,6 @@ const Chairman_dashboard = () => {
             ))}
           </div>
         ))}
-
       {recruitmentTab === "applicants" &&
         (applicants.length === 0 ? (
           <Empty msg="No applicants" />
@@ -1798,6 +2142,8 @@ const Chairman_dashboard = () => {
      ============================================================ */
   const renderTab = () => {
     switch (tab) {
+      case "profile":
+        return ProfileTab;
       case "overview":
         return OverviewTab;
       case "students":
@@ -1845,7 +2191,6 @@ const Chairman_dashboard = () => {
   const DetailModal = () => {
     if (!modal) return null;
 
-    // ---- STUDENT ----
     if (modal.type === "view-student") {
       const s = modal.data;
       const batch = batches.find((b) => String(b._id) === String(s.batchId));
@@ -1934,7 +2279,6 @@ const Chairman_dashboard = () => {
       );
     }
 
-    // ---- TEACHER ----
     if (modal.type === "view-teacher") {
       const t = modal.data;
       const rows = [
@@ -2018,7 +2362,6 @@ const Chairman_dashboard = () => {
       );
     }
 
-    // ---- BATCH ----
     if (modal.type === "view-batch") {
       const b = modal.data;
       const rows = [
@@ -2084,7 +2427,6 @@ const Chairman_dashboard = () => {
       );
     }
 
-    // ---- STAFF ----
     if (modal.type === "view-staff") {
       const s = modal.data;
       const sections = [
@@ -2184,7 +2526,6 @@ const Chairman_dashboard = () => {
       );
     }
 
-    // ---- PAYROLL SLIP ----
     if (modal.type === "view-payroll") {
       const p = modal.data;
       const st = modal.staff;
@@ -2222,7 +2563,6 @@ const Chairman_dashboard = () => {
                 </div>
               </div>
             </div>
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <h4 className="font-bold text-green-700 mb-3">Earnings</h4>
@@ -2247,7 +2587,6 @@ const Chairman_dashboard = () => {
                   </div>
                 </div>
               </div>
-
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <h4 className="font-bold text-red-700 mb-3">Deductions</h4>
                 <div className="space-y-2 text-sm">
@@ -2270,7 +2609,6 @@ const Chairman_dashboard = () => {
                 </div>
               </div>
             </div>
-
             <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] text-white rounded-xl p-5 flex justify-between items-center">
               <div>
                 <p className="text-sm opacity-80">Net Pay</p>
@@ -2282,13 +2620,11 @@ const Chairman_dashboard = () => {
                 <p>Method: {p.paymentMethod || "—"}</p>
               </div>
             </div>
-
             {p.status === "paid" && (
               <div className="text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2 rounded-lg">
                 ✅ Paid on {fmtDate(p.paidAt)} via {p.paymentMethod || "Cash"}
               </div>
             )}
-
             <div className="flex justify-end gap-2 pt-2 border-t">
               <button onClick={() => window.print()} className={btnOutline}>
                 🖨 Print
@@ -2302,7 +2638,6 @@ const Chairman_dashboard = () => {
       );
     }
 
-    // ---- PERFORMANCE ----
     if (modal.type === "view-performance") {
       const p = modal.data;
       const scores = p.scores || {};
@@ -2384,10 +2719,11 @@ const Chairman_dashboard = () => {
   };
 
   /* ============================================================
-     MAIN RENDER
-     ============================================================ */
+     MAIN RENDER — with LOGOUT in header AND sidebar
+     ========================================================== */
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* HEADER — Logout button visible here */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
         <div className="px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -2425,37 +2761,55 @@ const Chairman_dashboard = () => {
             >
               🔄
             </button>
+
+            {/* 🔴 LOGOUT BUTTON — HEADER */}
             <button
               onClick={logout}
-              className="px-3 py-2 rounded-lg bg-red-50 text-red-700 font-semibold text-sm hover:bg-red-100"
+              className="px-4 py-2 rounded-lg bg-red-600 text-white font-bold text-sm hover:bg-red-700 shadow-sm"
             >
-              Logout
+              🚪 Logout
             </button>
           </div>
         </div>
       </header>
 
       <div className="flex">
+        {/* SIDEBAR — Logout button also here */}
         <aside
           className={`${menuOpen ? "block" : "hidden"} lg:block fixed lg:sticky top-[60px] left-0 z-20 w-64 h-[calc(100vh-60px)] overflow-y-auto bg-white border-r border-gray-200`}
         >
-          <nav className="p-3 space-y-1">
-            {MENU.map((m) => (
-              <button
-                key={m.key}
-                onClick={() => {
-                  setTab(m.key);
-                  setMenuOpen(false);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${tab === m.key ? "bg-[#004d5a] text-white" : "text-gray-700 hover:bg-gray-100"}`}
-              >
-                {m.label}
-              </button>
-            ))}
+          <nav className="p-3 space-y-1 flex flex-col h-full">
+            <div className="flex-1 space-y-1">
+              {MENU.map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => {
+                    setTab(m.key);
+                    setMenuOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${tab === m.key ? "bg-[#004d5a] text-white" : "text-gray-700 hover:bg-gray-100"}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 🚪 LOGOUT BUTTON — SIDEBAR (bottom) */}
+            <button
+              onClick={logout}
+              className="w-full text-left px-3 py-2 rounded-lg text-sm font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 mt-2"
+            >
+              🚪 Logout
+            </button>
           </nav>
         </aside>
 
         <main className="flex-1 p-4 sm:p-6 max-w-full overflow-x-hidden">
+          {notice && (
+            <div className="mb-4 text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2 rounded-lg">
+              {notice}
+            </div>
+          )}
           {error && (
             <div className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
               {error}
