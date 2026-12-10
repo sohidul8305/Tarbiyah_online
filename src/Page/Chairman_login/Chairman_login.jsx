@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 
-// 🔐 আপাতত hardcoded chairman password (পরে backend এ যোগ করবেন)
-const CHAIRMAN_PASSWORD = "TOMChairman26#$!";
+const API_BASE = "https://api.tarbiyahonline.com";
 
 const Chairman_login = () => {
   const [email, setEmail] = useState("");
@@ -13,33 +12,8 @@ const Chairman_login = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      // 🔑 Manager auth endpoint ব্যবহার করুন
-      const res = await fetch(
-        "https://api.tarbiyahonline.com/api/manager/auth/login",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        },
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Login failed");
 
-      // 🔑 manager_token নামে store করুন (dashboard এটা-ই পড়বে)
-      localStorage.setItem("manager_token", data.token);
-      navigate("/chairman-dashboard", { replace: true });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -55,27 +29,36 @@ const Chairman_login = () => {
     }
 
     setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/chairman/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmedEmail, password }),
+      });
 
-    // ✅ শুধু এই একটা password সঠিক হলে login হবে
-    if (password !== CHAIRMAN_PASSWORD) {
-      setError("Invalid credentials");
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) throw new Error(data.message || "Login failed");
+      if (!data.token) throw new Error("Server did not return a token");
+
+      localStorage.removeItem("chairman_token");
+      localStorage.removeItem("chairman_auth");
+      sessionStorage.removeItem("chairman_token");
+      sessionStorage.removeItem("chairman_auth");
+
+      const storage = remember ? localStorage : sessionStorage;
+      storage.setItem("chairman_token", data.token);
+      storage.setItem(
+        "chairman_auth",
+        JSON.stringify({ email: data.email || trimmedEmail }),
+      );
+
+      navigate("/chairman-dashboard", { replace: true });
+    } catch (err) {
+      setError(err.message || "Login failed. Please try again.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    // Login সফল — chairman token + auth সেভ
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem(
-      "chairman_token",
-      "chairman-hardcoded-" + Date.now(), // placeholder token
-    );
-    storage.setItem(
-      "chairman_auth",
-      JSON.stringify({ email: trimmedEmail, ts: Date.now() }),
-    );
-
-    // 👉 সরাসরি chairman dashboard-এ
-    navigate("/chairman-dashboard", { replace: true });
   };
 
   return (
@@ -94,7 +77,6 @@ const Chairman_login = () => {
           <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8">
             <div className="text-center mb-6 sm:mb-8">
               <div className="mx-auto mb-4 w-14 h-14 rounded-full bg-[#004d5a]/10 flex items-center justify-center">
-                {/* Crown icon — Chairman */}
                 <svg
                   className="w-7 h-7 text-[#004d5a]"
                   fill="none"

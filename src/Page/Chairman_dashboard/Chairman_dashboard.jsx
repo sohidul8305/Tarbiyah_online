@@ -7,8 +7,8 @@ import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
    CONFIG
    ============================================================ */
 const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
-const API_PREFIX = "/api/manager";
-const TOKEN_KEY = "manager_token";
+const API_PREFIX = "/api/chairman"; // ✅ FIXED
+const TOKEN_KEY = "chairman_token"; // ✅ FIXED
 const IMGBB_API_KEY = "e9a81b482753e6d60c3868b8c598b1d8";
 
 /* ============================================================
@@ -16,6 +16,7 @@ const IMGBB_API_KEY = "e9a81b482753e6d60c3868b8c598b1d8";
    ============================================================ */
 const getToken = () =>
   localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+
 const clearToken = () => {
   localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
@@ -66,15 +67,12 @@ async function uploadImageToImgBB(file) {
   );
 
   const data = await res.json();
-
   if (!res.ok) {
     console.error("ImgBB Upload Error:", data);
     throw new Error(data?.error?.message || `Upload failed (${res.status})`);
   }
-
   if (!data.success || !data.data?.url)
     throw new Error(data?.error?.message || "Upload failed");
-
   return data.data.url;
 }
 
@@ -123,6 +121,7 @@ const normStaff = (s) => ({
 });
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
+
 const monthLabel = (m) => {
   if (!m) return "-";
   try {
@@ -134,8 +133,10 @@ const monthLabel = (m) => {
     return m;
   }
 };
+
 const taka = (n) =>
   `৳ ${Number(n || 0).toLocaleString("en-BD", { maximumFractionDigits: 0 })}`;
+
 const fmtDate = (d) =>
   d
     ? new Date(d).toLocaleDateString("en-GB", {
@@ -144,12 +145,14 @@ const fmtDate = (d) =>
         year: "numeric",
       })
     : "-";
+
 const salaryGross = (s) =>
   Number(s?.basic || 0) +
   Number(s?.houseRent || 0) +
   Number(s?.transport || 0) +
   Number(s?.medical || 0) +
   Number(s?.otherAllowance || 0);
+
 const payrollCalc = (p) => {
   const gross = salaryGross(p);
   const totalEarnings =
@@ -167,6 +170,7 @@ const payrollCalc = (p) => {
     net: totalEarnings - totalDeductions,
   };
 };
+
 const staffTypeLabel = (s) => {
   if (!s || !s.type) return "-";
   const t = String(s.type);
@@ -177,7 +181,7 @@ const DEPARTMENTS = ["Quran Studies", "Elders", "Diploma", "Alimiya"];
 const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Freelance"];
 
 /* ============================================================
-   MENU — Profile at the top ✅ (no Logout item here)
+   MENU
    ============================================================ */
 const MENU = [
   { key: "profile", label: "Profile" },
@@ -279,6 +283,10 @@ const Badge = ({ status }) => {
     Good: "bg-emerald-100 text-emerald-800",
     Fair: "bg-amber-100 text-amber-800",
     Poor: "bg-red-100 text-red-800",
+    Normal: "bg-gray-100 text-gray-700",
+    High: "bg-amber-100 text-amber-800",
+    Urgent: "bg-red-100 text-red-800",
+    info: "bg-blue-100 text-blue-800",
   };
   const label =
     status === "paid" ? "Paid" : status === "draft" ? "Draft" : status;
@@ -372,7 +380,7 @@ const PhotoUploader = ({ name, photo, onChange }) => {
 };
 
 /* ============================================================
-   PROFILE SECTION
+   PROFILE SECTION (FIXED — broken useEffect removed)
    ============================================================ */
 const EMPTY_PROFILE = {
   name: "",
@@ -390,6 +398,7 @@ const ProfileSection = ({ person, onSave, onDelete, saving }) => {
   const [form, setForm] = useState(person || EMPTY_PROFILE);
   const [err, setErr] = useState("");
 
+  // Sync form when person changes
   useEffect(() => {
     setForm(person || EMPTY_PROFILE);
   }, [person]);
@@ -614,7 +623,6 @@ const Chairman_dashboard = () => {
     [navigate],
   );
 
-  /* ✅ LOGOUT — inside component */
   const logout = useCallback(() => {
     clearToken();
     navigate("/", { replace: true });
@@ -707,7 +715,8 @@ const Chairman_dashboard = () => {
       return;
     }
     loadAll(month);
-  }, [navigate, month, loadAll]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigate, month]);
 
   /* ============================================================
      PROFILE — SAVE / DELETE
@@ -1510,7 +1519,7 @@ const Chairman_dashboard = () => {
   );
 
   /* ============================================================
-     HISTORY / REPORTS
+     HISTORY
      ============================================================ */
   const HistoryTab = (
     <div className="space-y-4">
@@ -2508,14 +2517,6 @@ const Chairman_dashboard = () => {
                 </dl>
               </div>
             ))}
-            {s.notes && (
-              <div>
-                <h4 className="text-sm font-bold text-[#004d5a] mb-2">Notes</h4>
-                <p className="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg p-3 whitespace-pre-wrap">
-                  {s.notes}
-                </p>
-              </div>
-            )}
             <div className="flex justify-end pt-2 border-t">
               <button onClick={() => setModal(null)} className={btnOutline}>
                 Close
@@ -2530,105 +2531,36 @@ const Chairman_dashboard = () => {
       const p = modal.data;
       const st = modal.staff;
       const c = payrollCalc(p);
+      const rows = [
+        ["Staff", st?.name || p.staffName],
+        ["Month", monthLabel(p.month)],
+        ["Basic", taka(p.basic)],
+        ["House Rent", taka(p.houseRent)],
+        ["Transport", taka(p.transport)],
+        ["Medical", taka(p.medical)],
+        ["Other Allowance", taka(p.otherAllowance)],
+        ["Gross", taka(c.gross)],
+        ["Bonus", taka(p.bonus)],
+        ["Overtime", taka(p.overtimeAmount)],
+        ["Total Earnings", taka(c.totalEarnings)],
+        ["Tax", taka(p.tax)],
+        ["Provident Fund", taka(p.providentFund)],
+        ["Absent Deduction", taka(p.absentDeduction)],
+        ["Loan", taka(p.loan)],
+        ["Other Deduction", taka(p.otherDeduction)],
+        ["Total Deductions", taka(c.totalDeductions)],
+        ["Net Pay", taka(c.net)],
+        ["Status", p.status],
+      ];
       return (
-        <Modal open onClose={() => setModal(null)} title="Salary Slip" wide>
+        <Modal open onClose={() => setModal(null)} title="Payslip">
           <div className="space-y-4">
-            <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] text-white rounded-xl p-5">
-              <div className="flex justify-between items-start gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-wide opacity-80">
-                    Tarbiyah Online Academy
-                  </p>
-                  <h3 className="text-xl font-bold mt-1">Salary Slip</h3>
-                  <p className="text-sm opacity-90">{monthLabel(p.month)}</p>
-                </div>
-                <Badge status={p.status || "draft"} />
-              </div>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                <div>
-                  <span className="opacity-75">Employee:</span>{" "}
-                  <b>{st?.name || p.staffName || "—"}</b>
-                </div>
-                <div>
-                  <span className="opacity-75">Employee ID:</span>{" "}
-                  {st?.employeeId || "—"}
-                </div>
-                <div>
-                  <span className="opacity-75">Designation:</span>{" "}
-                  {st?.designation || "—"}
-                </div>
-                <div>
-                  <span className="opacity-75">Department:</span>{" "}
-                  {st?.department || "—"}
-                </div>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white border border-gray-200 rounded-xl p-4">
-                <h4 className="font-bold text-green-700 mb-3">Earnings</h4>
-                <div className="space-y-2 text-sm">
-                  {[
-                    ["Basic", p.basic],
-                    ["House Rent", p.houseRent],
-                    ["Transport", p.transport],
-                    ["Medical", p.medical],
-                    ["Other Allowance", p.otherAllowance],
-                    ["Bonus", p.bonus],
-                    ["Overtime", p.overtimeAmount],
-                  ].map(([l, v]) => (
-                    <div key={l} className="flex justify-between">
-                      <span className="text-gray-600">{l}</span>
-                      <b>{taka(v)}</b>
-                    </div>
-                  ))}
-                  <div className="border-t pt-2 flex justify-between font-bold text-green-700">
-                    <span>Total Earnings</span>
-                    <span>{taka(c.totalEarnings)}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="bg-white border border-gray-200 rounded-xl p-4">
-                <h4 className="font-bold text-red-700 mb-3">Deductions</h4>
-                <div className="space-y-2 text-sm">
-                  {[
-                    ["Tax", p.tax],
-                    ["Provident Fund", p.providentFund],
-                    ["Absent Deduction", p.absentDeduction],
-                    ["Loan / Advance", p.loan],
-                    ["Other", p.otherDeduction],
-                  ].map(([l, v]) => (
-                    <div key={l} className="flex justify-between">
-                      <span className="text-gray-600">{l}</span>
-                      <b>{taka(v)}</b>
-                    </div>
-                  ))}
-                  <div className="border-t pt-2 flex justify-between font-bold text-red-700">
-                    <span>Total Deductions</span>
-                    <span>{taka(c.totalDeductions)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] text-white rounded-xl p-5 flex justify-between items-center">
-              <div>
-                <p className="text-sm opacity-80">Net Pay</p>
-                <p className="text-3xl font-bold mt-1">{taka(c.net)}</p>
-              </div>
-              <div className="text-right text-sm opacity-90">
-                <p>Absent Days: {p.absentDays || 0}</p>
-                <p>Overtime Hours: {p.overtimeHours || 0}</p>
-                <p>Method: {p.paymentMethod || "—"}</p>
-              </div>
-            </div>
-            {p.status === "paid" && (
-              <div className="text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2 rounded-lg">
-                ✅ Paid on {fmtDate(p.paidAt)} via {p.paymentMethod || "Cash"}
-              </div>
-            )}
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button onClick={() => window.print()} className={btnOutline}>
-                🖨 Print
-              </button>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              {rows.map(([k, v]) => (
+                <KV key={k} k={k} v={v} />
+              ))}
+            </dl>
+            <div className="flex justify-end pt-2 border-t">
               <button onClick={() => setModal(null)} className={btnOutline}>
                 Close
               </button>
@@ -2640,71 +2572,25 @@ const Chairman_dashboard = () => {
 
     if (modal.type === "view-performance") {
       const p = modal.data;
-      const scores = p.scores || {};
-      const kpi = [
-        ["Student Progress", scores.studentProgress, 30],
-        ["Class Quality", scores.classQuality, 25],
-        ["Attendance", scores.attendance, 20],
-        ["Punctuality", scores.punctuality, 15],
-        ["Professional Dev", scores.professionalDev, 10],
+      const rows = [
+        ["Staff", p.staffName],
+        ["Period", p.period],
+        ["Overall", `${p.overall ?? p.overallScore ?? "—"}%`],
+        ["Rating", p.rating],
+        ["Strengths", p.strengths],
+        ["Areas to Improve", p.improvements || p.weaknesses],
+        ["Comments", p.comments || p.remarks],
+        ["Reviewed By", p.reviewedBy],
+        ["Review Date", p.reviewDate && fmtDate(p.reviewDate)],
       ];
       return (
         <Modal open onClose={() => setModal(null)} title="Performance Review">
           <div className="space-y-4">
-            <div>
-              <h3 className="text-xl font-bold">{p.staffName}</h3>
-              <p className="text-sm text-gray-500">Period: {p.period}</p>
-              <div className="mt-1 flex gap-1">
-                <Badge status={p.rating || "—"} />
-                <span className="text-xs font-bold text-[#004d5a]">
-                  Overall: {p.overall ?? "—"}%
-                </span>
-              </div>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-[#004d5a] mb-2">
-                KPI Scores
-              </h4>
-              <div className="space-y-1.5 text-sm">
-                {kpi.map(([label, score, weight]) => (
-                  <div key={label} className="flex justify-between">
-                    <span className="text-gray-600">
-                      {label}{" "}
-                      <span className="text-xs text-gray-400">({weight}%)</span>
-                    </span>
-                    <b>{score || 0}/100</b>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {p.strengths && (
-              <div>
-                <h4 className="text-sm font-bold text-[#004d5a] mb-1">
-                  Strengths
-                </h4>
-                <p className="text-sm text-gray-700 bg-green-50 border border-green-200 rounded p-2">
-                  {p.strengths}
-                </p>
-              </div>
-            )}
-            {p.improvements && (
-              <div>
-                <h4 className="text-sm font-bold text-[#004d5a] mb-1">
-                  Areas for Improvement
-                </h4>
-                <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded p-2">
-                  {p.improvements}
-                </p>
-              </div>
-            )}
-            {p.notes && (
-              <div>
-                <h4 className="text-sm font-bold text-[#004d5a] mb-1">Notes</h4>
-                <p className="text-sm text-gray-700 whitespace-pre-wrap">
-                  {p.notes}
-                </p>
-              </div>
-            )}
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              {rows.map(([k, v]) => (
+                <KV key={k} k={k} v={v} />
+              ))}
+            </dl>
             <div className="flex justify-end pt-2 border-t">
               <button onClick={() => setModal(null)} className={btnOutline}>
                 Close
@@ -2719,113 +2605,128 @@ const Chairman_dashboard = () => {
   };
 
   /* ============================================================
-     MAIN RENDER — with LOGOUT in header AND sidebar
-     ========================================================== */
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* HEADER — Logout button visible here */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
-        <div className="px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMenuOpen((v) => !v)}
-              className="lg:hidden w-9 h-9 rounded-lg hover:bg-gray-100 flex items-center justify-center text-xl"
-            >
-              ☰
-            </button>
-            <img
-              src={logo}
-              alt="logo"
-              className="h-9 w-9 rounded-full object-contain bg-white"
-            />
-            <div className="leading-tight">
-              <h1 className="font-bold text-[#004d5a] text-sm sm:text-base">
-                Chairman Dashboard
-              </h1>
-              <p className="text-[10px] sm:text-xs text-gray-500">
-                Tarbiyah Online Academy
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="hidden sm:block border border-gray-300 rounded-lg px-2 py-1.5 text-sm"
-            />
-            <button
-              onClick={() => loadAll(month)}
-              disabled={loading}
-              className={btnOutline}
-            >
-              🔄
-            </button>
+     MAIN LAYOUT
+     ============================================================ */
+  const tabLabel = MENU.find((m) => m.key === tab)?.label || "Dashboard";
 
-            {/* 🔴 LOGOUT BUTTON — HEADER */}
-            <button
-              onClick={logout}
-              className="px-4 py-2 rounded-lg bg-red-600 text-white font-bold text-sm hover:bg-red-700 shadow-sm"
-            >
-              🚪 Logout
-            </button>
-          </div>
+  return (
+    <div className="min-h-screen bg-gray-100">
+      {/* Mobile header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#004d5a] text-white px-4 py-3 flex items-center justify-between">
+        <button
+          onClick={() => setMenuOpen(true)}
+          className="text-2xl leading-none w-8 h-8 rounded hover:bg-white/10"
+          aria-label="Open menu"
+        >
+          ☰
+        </button>
+        <div className="flex items-center gap-2">
+          <img
+            src={logo}
+            alt="logo"
+            className="h-8 w-auto bg-white rounded p-1"
+          />
+          <span className="font-bold text-sm">Chairman</span>
         </div>
+        <button onClick={logout} className="text-sm font-semibold">
+          Logout
+        </button>
       </header>
 
-      <div className="flex">
-        {/* SIDEBAR — Logout button also here */}
-        <aside
-          className={`${menuOpen ? "block" : "hidden"} lg:block fixed lg:sticky top-[60px] left-0 z-20 w-64 h-[calc(100vh-60px)] overflow-y-auto bg-white border-r border-gray-200`}
-        >
-          <nav className="p-3 space-y-1 flex flex-col h-full">
-            <div className="flex-1 space-y-1">
-              {MENU.map((m) => (
-                <button
-                  key={m.key}
-                  onClick={() => {
-                    setTab(m.key);
-                    setMenuOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium ${tab === m.key ? "bg-[#004d5a] text-white" : "text-gray-700 hover:bg-gray-100"}`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+      {/* Sidebar overlay (mobile) */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 bg-black/50 z-30 lg:hidden"
+        />
+      )}
 
-            {/* 🚪 LOGOUT BUTTON — SIDEBAR (bottom) */}
+      {/* Sidebar */}
+      <aside
+        className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-gray-200 z-40 transform transition-transform duration-200 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        } lg:translate-x-0 flex flex-col`}
+      >
+        <div className="p-4 border-b border-gray-200 flex items-center gap-2">
+          <img src={logo} alt="logo" className="h-10 w-auto" />
+          <div className="min-w-0">
+            <p className="font-bold text-[#004d5a] text-sm">Chairman Panel</p>
+            <p className="text-xs text-gray-500 truncate">Tarbiyah Academy</p>
+          </div>
+        </div>
+        <nav className="flex-1 overflow-y-auto p-2">
+          {MENU.map((m) => (
             <button
-              onClick={logout}
-              className="w-full text-left px-3 py-2 rounded-lg text-sm font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 mt-2"
+              key={m.key}
+              onClick={() => {
+                setTab(m.key);
+                setMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition mb-0.5 ${
+                tab === m.key
+                  ? "bg-[#004d5a] text-white"
+                  : "text-gray-700 hover:bg-gray-100"
+              }`}
             >
-              🚪 Logout
+              {m.label}
             </button>
-          </nav>
-        </aside>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-gray-200">
+          <button
+            onClick={logout}
+            className="w-full bg-red-50 text-red-700 font-semibold py-2 rounded-lg hover:bg-red-100"
+          >
+            Logout
+          </button>
+        </div>
+      </aside>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-full overflow-x-hidden">
-          {notice && (
-            <div className="mb-4 text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2 rounded-lg">
-              {notice}
+      {/* Main content */}
+      <main className="lg:ml-64 p-4 lg:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#004d5a]">
+            {tabLabel}
+          </h1>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <p className="text-sm font-semibold text-gray-800">
+                {profiles.chairman?.name || "Chairman"}
+              </p>
+              <p className="text-xs text-gray-500">
+                {profiles.chairman?.email || ""}
+              </p>
             </div>
-          )}
-          {error && (
-            <div className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
-              {error}
-            </div>
-          )}
-          {loading && staff.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
-              Loading dashboard…
-            </div>
-          ) : (
-            renderTab()
-          )}
-        </main>
-      </div>
+            <Avatar
+              name={profiles.chairman?.name || "C"}
+              photo={profiles.chairman?.photo}
+              size="w-9 h-9"
+            />
+          </div>
+        </div>
 
-      <DetailModal />
+        {notice && (
+          <div className="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-2 rounded-lg text-sm">
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div className="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-2 rounded-lg text-sm">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="animate-spin w-8 h-8 border-4 border-[#004d5a] border-t-transparent rounded-full" />
+            <span className="ml-3 text-gray-600">Loading...</span>
+          </div>
+        ) : (
+          renderTab()
+        )}
+
+        <DetailModal />
+      </main>
     </div>
   );
 };
