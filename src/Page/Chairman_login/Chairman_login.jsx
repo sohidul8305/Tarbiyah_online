@@ -39,7 +39,8 @@ const Chairman_login = () => {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) throw new Error(data.message || "Login failed");
-      if (!data.token) throw new Error("Server did not return a token");
+      const token = data.token || data.accessToken || data.data?.token;
+      if (!token) throw new Error("Server did not return a token");
 
       localStorage.removeItem("chairman_token");
       localStorage.removeItem("chairman_auth");
@@ -47,7 +48,7 @@ const Chairman_login = () => {
       sessionStorage.removeItem("chairman_auth");
 
       const storage = remember ? localStorage : sessionStorage;
-      storage.setItem("chairman_token", data.token);
+      storage.setItem("chairman_token", token);
       storage.setItem(
         "chairman_auth",
         JSON.stringify({ email: data.email || trimmedEmail }),
