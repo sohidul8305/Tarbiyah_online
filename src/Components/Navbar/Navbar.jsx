@@ -389,7 +389,7 @@ const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile Dropdown Menu */}
+      {/* Mobile Dropdown */}
       {mobileMenuOpen && (
         <div className="lg:hidden bg-white border-t border-gray-200 px-4 py-4 space-y-3 text-[#004d5a] font-bold shadow-xl max-h-[80vh] overflow-y-auto">
           <Link
