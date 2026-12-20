@@ -14,10 +14,12 @@ const Complaint_box = () => {
     name: "",
     studentId: "",
     department: "",
+    rating: 0,
     message: "",
     anonymous: false,
   };
 
+  const [hoverRating, setHoverRating] = useState(0);
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -527,6 +529,52 @@ const Complaint_box = () => {
                   )}
                 </div>
 
+                {/* রেটিং / রিভিউ (ঐচ্ছিক) */}
+                <div>
+                  <span style={{ color: DARK }} className={labelCls}>
+                    {t({
+                      en: "How was your overall experience?",
+                      bn: "সামগ্রিক অভিজ্ঞতা কেমন?",
+                    })}{" "}
+                    <span className="text-xs font-normal text-gray-400">
+                      {t({ en: "(optional)", bn: "(ঐচ্ছিক)" })}
+                    </span>
+                  </span>
+                  <div
+                    className="flex items-center gap-1"
+                    onMouseLeave={() => setHoverRating(0)}
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        type="button"
+                        key={star}
+                        aria-label={`${star} star`}
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            rating: p.rating === star ? 0 : star,
+                          }))
+                        }
+                        onMouseEnter={() => setHoverRating(star)}
+                        style={{
+                          color:
+                            star <= (hoverRating || form.rating)
+                              ? GOLD
+                              : "#d1d5db",
+                        }}
+                        className="text-3xl leading-none transition-transform hover:scale-110 focus:outline-none"
+                      >
+                        ★
+                      </button>
+                    ))}
+                    {form.rating > 0 && (
+                      <span className="ml-2 text-sm text-gray-500">
+                        {form.rating}/5
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 {/* 5. বার্তা */}
                 <div>
                   <label
@@ -596,11 +644,6 @@ const Complaint_box = () => {
           </div>
         </div>
       </section>
-
-      <footer className="text-center text-xs text-gray-500 pb-6 px-4">
-        © {new Date().getFullYear()}{" "}
-        {t({ en: "Tarbiyah Online Academy", bn: "তারবিয়াহ অনলাইন একাডেমি" })}
-      </footer>
     </div>
   );
 };
