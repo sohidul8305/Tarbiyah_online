@@ -186,6 +186,7 @@ import ManagerLogin from "../Page/ManagerLogin/ManagerLogin";
 import ManagerDashboard from "../Page/ManagerDashboard/ManagerDashboard";
 import Chairman_login from "../Page/Chairman_login/Chairman_login";
 import Chairman_dashboard from "../Page/Chairman_dashboard/Chairman_dashboard";
+import Complaint_box from "../Page/Complaint_box/Complaint_box";
 
 // Course_kids_tajweed_enrollbnagla.jsx;
 //
@@ -248,6 +249,10 @@ export const router = createBrowserRouter([
       {
         path: "/academicampus",
         element: <Academicampus></Academicampus>,
+      },
+      {
+        path: "/complaint-box",
+        element: <Complaint_box></Complaint_box>,
       },
       ,
     ],

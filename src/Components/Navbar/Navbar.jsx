@@ -52,6 +52,7 @@ const Navbar = () => {
       tarbiyahOnline: "Tarbiyah Shop",
       zaytuna: "Zaytuna Education",
       quranicGenius: "Quranic Genius",
+      complaintBox: "Complaint Box",
     },
     bn: {
       address: "৪০/১, সাফা গার্ডেন সাতমসজিদ হাউজিং মোহাম্মদপুর ঢাকা-১২০৭",
@@ -96,6 +97,7 @@ const Navbar = () => {
       tarbiyahOnline: "তারবিয়াহ শপ",
       zaytuna: "জায়তুনা এডুকেশন",
       quranicGenius: "কুরআনিক জিনিয়াস",
+      complaintBox: "অভিযোগ বক্স",
     },
   };
 
@@ -278,6 +280,12 @@ const Navbar = () => {
               >
                 {t.support}
               </Link>
+              <Link
+                to="/complaint-box"
+                className="block px-4 py-2 hover:bg-gray-100"
+              >
+                {t.complaintBox}
+              </Link>
             </div>
           </div>
 
@@ -389,7 +397,7 @@ const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile Dropdown */}
+      {/* Mobile Dropdown Menu */}
       {mobileMenuOpen && (
         <div className="lg:hidden bg-white border-t border-gray-200 px-4 py-4 space-y-3 text-[#004d5a] font-bold shadow-xl max-h-[80vh] overflow-y-auto">
           <Link
@@ -533,6 +541,13 @@ const Navbar = () => {
                 className="block py-1 hover:text-teal-700"
               >
                 {t.noticeBoard}
+              </Link>
+              <Link
+                to="/complaint-box"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-1 hover:text-teal-700"
+              >
+                {t.complaintBox}
               </Link>
             </div>
           </div>
