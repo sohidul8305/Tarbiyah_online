@@ -616,7 +616,7 @@ const Complaint_box = () => {
                   )}
                 </div>
 
-                {/* সম্মতি: নাম ও আইডি গোপন */}
+                {/* সম্মতি: নাম  আইডি গোপন */}
                 <label className="flex items-start gap-2 cursor-pointer text-sm text-gray-700">
                   <input
                     type="checkbox"
