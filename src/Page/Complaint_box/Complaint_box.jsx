@@ -14,6 +14,7 @@ const Complaint_box = () => {
     role: "",
     name: "",
     studentId: "",
+    employeeId: "",
     department: "",
     rating: 0,
     message: "",
@@ -25,6 +26,7 @@ const Complaint_box = () => {
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const isEmployee = form.role === "employee";
 
   // ফর্ম টাইপ (Feedback / অভিযোগ / পরামর্শ)
   const types = [
@@ -42,6 +44,7 @@ const Complaint_box = () => {
       label: t({ en: "Former Student", bn: "সাবেক শিক্ষার্থী" }),
     },
     { key: "wellwisher", label: t({ en: "Well-wisher", bn: "শুভাকাঙ্ক্ষী" }) },
+    { key: "employee", label: t({ en: "Employee", bn: "কর্মচারী" }) },
   ];
 
   // নেভবারের ৪টি ডিপার্টমেন্ট
@@ -91,8 +94,14 @@ const Complaint_box = () => {
       // নাম ও আইডি গোপন রাখলে ফিল্ড খালি হয়ে যাবে
       name: checked ? "" : prev.name,
       studentId: checked ? "" : prev.studentId,
+      employeeId: checked ? "" : prev.employeeId,
     }));
-    setErrors((prev) => ({ ...prev, name: undefined, studentId: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      name: undefined,
+      studentId: undefined,
+      employeeId: undefined,
+    }));
   };
 
   const validate = () => {
@@ -104,9 +113,11 @@ const Complaint_box = () => {
     if (!form.role) err.role = required;
     if (!form.anonymous) {
       if (!form.name.trim()) err.name = required;
-      if (!form.studentId.trim()) err.studentId = required;
+      if (isEmployee) {
+        if (!form.employeeId.trim()) err.employeeId = required;
+      } else if (!form.studentId.trim()) err.studentId = required;
     }
-    if (!form.department) err.department = required;
+    if (!isEmployee && !form.department) err.department = required;
     if (!form.message.trim()) err.message = required;
     return err;
   };
@@ -125,7 +136,11 @@ const Complaint_box = () => {
           ...form,
           // অ্যানোনিমাস হলে নাম/আইডি ফাঁকা পাঠাই
           name: form.anonymous ? "" : form.name.trim(),
-          studentId: form.anonymous ? "" : form.studentId.trim(),
+          studentId: form.anonymous || isEmployee ? "" : form.studentId.trim(),
+          employeeId:
+            form.anonymous || !isEmployee ? "" : form.employeeId.trim(),
+          department: isEmployee ? "" : form.department,
+          rating: isEmployee ? 0 : form.rating,
           message: form.message.trim(),
         }),
       });
@@ -473,117 +488,156 @@ const Complaint_box = () => {
                       <p className="text-xs text-red-500 mt-1">{errors.name}</p>
                     )}
                   </div>
-                  <div>
-                    <label
-                      htmlFor="studentId"
-                      style={{ color: DARK }}
-                      className={labelCls}
-                    >
-                      {t({ en: "Your Student ID", bn: "আপনার স্টুডেন্ট আইডি" })}
-                    </label>
-                    <input
-                      id="studentId"
-                      name="studentId"
-                      type="text"
-                      value={form.studentId}
-                      onChange={handleChange}
-                      disabled={form.anonymous}
-                      placeholder={
-                        form.anonymous ? t({ en: "Hidden", bn: "গোপন" }) : ""
-                      }
-                      className={`${inputBase} ${border("studentId")}`}
-                    />
-                    {errors.studentId && (
-                      <p className="text-xs text-red-500 mt-1">
-                        {errors.studentId}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* 4. ডিপার্টমেন্ট */}
-                <div>
-                  <label
-                    htmlFor="department"
-                    style={{ color: DARK }}
-                    className={labelCls}
-                  >
-                    {t({
-                      en: "Select Department",
-                      bn: "ডিপার্টমেন্ট নির্বাচন করুন",
-                    })}
-                  </label>
-                  <select
-                    id="department"
-                    name="department"
-                    value={form.department}
-                    onChange={handleChange}
-                    className={`${inputBase} ${border("department")}`}
-                  >
-                    <option value="">
-                      {t({
-                        en: "Select department",
-                        bn: "ডিপার্টমেন্ট নির্বাচন করুন",
-                      })}
-                    </option>
-                    {departments.map((d) => (
-                      <option key={d.key} value={d.key}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.department && (
-                    <p className="text-xs text-red-500 mt-1">
-                      {errors.department}
-                    </p>
+                  {isEmployee ? (
+                    <div>
+                      <label
+                        htmlFor="employeeId"
+                        style={{ color: DARK }}
+                        className={labelCls}
+                      >
+                        {t({
+                          en: "Your Employee ID",
+                          bn: "আপনার এমপ্লয়ি আইডি",
+                        })}
+                      </label>
+                      <input
+                        id="employeeId"
+                        name="employeeId"
+                        type="text"
+                        value={form.employeeId}
+                        onChange={handleChange}
+                        disabled={form.anonymous}
+                        placeholder={
+                          form.anonymous ? t({ en: "Hidden", bn: "গোপন" }) : ""
+                        }
+                        className={`${inputBase} ${border("employeeId")}`}
+                      />
+                      {errors.employeeId && (
+                        <p className="text-xs text-red-500 mt-1">
+                          {errors.employeeId}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="studentId"
+                        style={{ color: DARK }}
+                        className={labelCls}
+                      >
+                        {t({
+                          en: "Your Student ID",
+                          bn: "আপনার স্টুডেন্ট আইডি",
+                        })}
+                      </label>
+                      <input
+                        id="studentId"
+                        name="studentId"
+                        type="text"
+                        value={form.studentId}
+                        onChange={handleChange}
+                        disabled={form.anonymous}
+                        placeholder={
+                          form.anonymous ? t({ en: "Hidden", bn: "গোপন" }) : ""
+                        }
+                        className={`${inputBase} ${border("studentId")}`}
+                      />
+                      {errors.studentId && (
+                        <p className="text-xs text-red-500 mt-1">
+                          {errors.studentId}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 
-                {/* রেটিং / রিভিউ (ঐচ্ছিক) */}
-                <div>
-                  <span style={{ color: DARK }} className={labelCls}>
-                    {t({
-                      en: "How was your overall experience?",
-                      bn: "সামগ্রিক অভিজ্ঞতা কেমন?",
-                    })}{" "}
-                    <span className="text-xs font-normal text-gray-400">
-                      {t({ en: "(optional)", bn: "(ঐচ্ছিক)" })}
-                    </span>
-                  </span>
-                  <div
-                    className="flex items-center gap-1"
-                    onMouseLeave={() => setHoverRating(0)}
-                  >
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        type="button"
-                        key={star}
-                        aria-label={`${star} star`}
-                        onClick={() =>
-                          setForm((p) => ({
-                            ...p,
-                            rating: p.rating === star ? 0 : star,
-                          }))
-                        }
-                        onMouseEnter={() => setHoverRating(star)}
-                        style={{
-                          color:
-                            star <= (hoverRating || form.rating)
-                              ? GOLD
-                              : "#d1d5db",
-                        }}
-                        className="text-3xl leading-none transition-transform hover:scale-110 focus:outline-none"
+                {!isEmployee && (
+                  <>
+                    {/* 4. ডিপার্টমেন্ট */}
+                    <div>
+                      <label
+                        htmlFor="department"
+                        style={{ color: DARK }}
+                        className={labelCls}
                       >
-                        ★
-                      </button>
-                    ))}
-                    {form.rating > 0 && (
-                      <span className="ml-2 text-sm text-gray-500">
-                        {form.rating}/5
+                        {t({
+                          en: "Select Department",
+                          bn: "ডিপার্টমেন্ট নির্বাচন করুন",
+                        })}
+                      </label>
+                      <select
+                        id="department"
+                        name="department"
+                        value={form.department}
+                        onChange={handleChange}
+                        className={`${inputBase} ${border("department")}`}
+                      >
+                        <option value="">
+                          {t({
+                            en: "Select department",
+                            bn: "ডিপার্টমেন্ট নির্বাচন করুন",
+                          })}
+                        </option>
+                        {departments.map((d) => (
+                          <option key={d.key} value={d.key}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.department && (
+                        <p className="text-xs text-red-500 mt-1">
+                          {errors.department}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* রেটিং / রিভিউ (ঐচ্ছিক) */}
+                    <div>
+                      <span style={{ color: DARK }} className={labelCls}>
+                        {t({
+                          en: "How was your overall experience?",
+                          bn: "সামগ্রিক অভিজ্ঞতা কেমন?",
+                        })}{" "}
+                        <span className="text-xs font-normal text-gray-400">
+                          {t({ en: "(optional)", bn: "(ঐচ্ছিক)" })}
+                        </span>
                       </span>
-                    )}
-                  </div>
-                </div>
+                      <div
+                        className="flex items-center gap-1"
+                        onMouseLeave={() => setHoverRating(0)}
+                      >
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            type="button"
+                            key={star}
+                            aria-label={`${star} star`}
+                            onClick={() =>
+                              setForm((p) => ({
+                                ...p,
+                                rating: p.rating === star ? 0 : star,
+                              }))
+                            }
+                            onMouseEnter={() => setHoverRating(star)}
+                            style={{
+                              color:
+                                star <= (hoverRating || form.rating)
+                                  ? GOLD
+                                  : "#d1d5db",
+                            }}
+                            className="text-3xl leading-none transition-transform hover:scale-110 focus:outline-none"
+                          >
+                            ★
+                          </button>
+                        ))}
+                        {form.rating > 0 && (
+                          <span className="ml-2 text-sm text-gray-500">
+                            {form.rating}/5
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 {/* 5. বার্তা */}
                 <div>

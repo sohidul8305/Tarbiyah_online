@@ -1640,6 +1640,7 @@ const COMPLAINT_ROLE_LABEL = {
   guardian: "Guardian",
   alumni: "Former Student",
   wellwisher: "Well-wisher",
+  employee: "Employee",
 };
 const COMPLAINT_DEPT_LABEL = {
   diploma: "Diploma in Islamic Studies",
@@ -1697,7 +1698,8 @@ const ComplaintsTab = ({ complaints, loading, refresh, onView, onDelete }) => {
       return (
         (c.message || "").toLowerCase().includes(q) ||
         (c.name || "").toLowerCase().includes(q) ||
-        (c.studentId || "").toLowerCase().includes(q)
+        (c.studentId || "").toLowerCase().includes(q) ||
+        (c.employeeId || "").toLowerCase().includes(q)
       );
     });
   }, [complaints, filters]);
@@ -1816,11 +1818,14 @@ const ComplaintsTab = ({ complaints, loading, refresh, onView, onDelete }) => {
                   ) : (
                     <>
                       <b>{c.name || "—"}</b>
-                      {c.studentId && <> · ID: {c.studentId}</>}
+                      {(c.studentId || c.employeeId) && (
+                        <> · ID: {c.studentId || c.employeeId}</>
+                      )}
                     </>
                   )}{" "}
-                  · {COMPLAINT_ROLE_LABEL[c.role] || c.role} ·{" "}
-                  {COMPLAINT_DEPT_LABEL[c.department] || c.department}
+                  · {COMPLAINT_ROLE_LABEL[c.role] || c.role}
+                  {c.department &&
+                    ` · ${COMPLAINT_DEPT_LABEL[c.department] || c.department}`}
                 </p>
               </div>
 
@@ -5429,18 +5434,28 @@ const ManagerDashboard = () => {
                   : selectedComplaint.name || "—"}
               </p>
               <p className="text-sm opacity-90 mt-1">
-                {COMPLAINT_ROLE_LABEL[selectedComplaint.role]} ·{" "}
-                {COMPLAINT_DEPT_LABEL[selectedComplaint.department]}
+                {COMPLAINT_ROLE_LABEL[selectedComplaint.role]}
+                {selectedComplaint.department &&
+                  ` · ${
+                    COMPLAINT_DEPT_LABEL[selectedComplaint.department] ||
+                    selectedComplaint.department
+                  }`}
               </p>
             </div>
 
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
               <div className="border-b border-gray-100 pb-1.5">
-                <dt className="text-xs text-gray-500">Student ID</dt>
+                <dt className="text-xs text-gray-500">
+                  {selectedComplaint.role === "employee"
+                    ? "Employee ID"
+                    : "Student ID"}
+                </dt>
                 <dd className="font-medium">
                   {selectedComplaint.anonymous
                     ? "Hidden"
-                    : selectedComplaint.studentId || "—"}
+                    : selectedComplaint.studentId ||
+                      selectedComplaint.employeeId ||
+                      "—"}
                 </dd>
               </div>
               <div className="border-b border-gray-100 pb-1.5">
@@ -5535,7 +5550,7 @@ const ManagerDashboard = () => {
   );
 };
 
-// ============================================================
+// ===========================================================
 // New payroll form (choose staff → build slip)
 // ============================================================
 const PayrollNewForm = ({
