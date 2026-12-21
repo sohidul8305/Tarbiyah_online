@@ -3222,7 +3222,7 @@ const AnnouncementFormModal = ({ initial, onSave, onCancel, saving }) => {
 // ============================================================
 // ============================================================
 // MAIN DASHBOARD
-// ============================================================
+// ==========================================================
 const ManagerDashboard = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState("overview");
