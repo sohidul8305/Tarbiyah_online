@@ -3,7 +3,8 @@ import { useLanguage } from "../../context/useLanguage";
 
 const DARK = "#0f3d38";
 const GOLD = "#b8892b";
-
+// ফাইলের উপরে (DARK/GOLD এর নিচে)
+const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
 const Complaint_box = () => {
   const { t } = useLanguage();
   const formRef = useRef(null);
@@ -109,7 +110,6 @@ const Complaint_box = () => {
     if (!form.message.trim()) err.message = required;
     return err;
   };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     const err = validate();
@@ -118,15 +118,25 @@ const Complaint_box = () => {
 
     setLoading(true);
     try {
-      // TODO: এখানে আপনার API কল বসান, যেমন:
-      // await fetch("/api/complaints", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(form),
-      // });
-      console.log("Submitted:", form);
+      const res = await fetch(`${API}/api/complaints`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          // অ্যানোনিমাস হলে নাম/আইডি ফাঁকা পাঠাই
+          name: form.anonymous ? "" : form.name.trim(),
+          studentId: form.anonymous ? "" : form.studentId.trim(),
+          message: form.message.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Failed to submit");
       setSubmitted(true);
       setForm(initialForm);
+    } catch (error) {
+      setErrors({
+        submit: error.message || "Something went wrong. Try again.",
+      });
     } finally {
       setLoading(false);
     }
@@ -621,7 +631,11 @@ const Complaint_box = () => {
                     })}
                   </span>
                 </label>
-
+                {errors.submit && (
+                  <p className="text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded">
+                    {errors.submit}
+                  </p>
+                )}
                 <button
                   type="submit"
                   disabled={loading}

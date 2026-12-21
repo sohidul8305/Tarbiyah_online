@@ -183,6 +183,8 @@ const MENU = [
   { key: "training", label: "Training" },
   { key: "documents", label: "Documents" },
   { key: "announcements", label: "Announcements" },
+  { key: "complaints", label: "Complaints" }, // ← নতুন
+
   { key: "finance", label: "Finance" },
   { key: "staff", label: "Staff Directory" },
   { key: "payroll", label: "Payroll" },
@@ -1609,6 +1611,225 @@ const StaffDirectoryTab = ({
 };
 
 // ============================================================
+// COMPLAINTS TAB
+// ============================================================
+const COMPLAINT_TYPE_LABEL = {
+  feedback: "Feedback",
+  obijog: "Complaint",
+  poramorsho: "Suggestion",
+};
+const COMPLAINT_ROLE_LABEL = {
+  student: "Student",
+  guardian: "Guardian",
+  alumni: "Former Student",
+  wellwisher: "Well-wisher",
+};
+const COMPLAINT_DEPT_LABEL = {
+  diploma: "Diploma in Islamic Studies",
+  alemiah: "Tarbiyah Allimiyah",
+  kids: "Tarbiyah Quran Studies",
+  quran: "Quran for Elder",
+};
+const COMPLAINT_STATUS_BADGE = {
+  new: "bg-blue-100 text-blue-800",
+  in_review: "bg-amber-100 text-amber-800",
+  resolved: "bg-green-100 text-green-800",
+  archived: "bg-gray-100 text-gray-600",
+};
+
+const ComplaintStatusBadge = ({ status }) => (
+  <span
+    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+      COMPLAINT_STATUS_BADGE[status] || "bg-gray-100 text-gray-700"
+    }`}
+  >
+    {(status || "").replace("_", " ") || "-"}
+  </span>
+);
+
+const ComplaintsTab = ({ complaints, loading, refresh, onView, onDelete }) => {
+  const [filters, setFilters] = useState({
+    status: "All",
+    type: "All",
+    department: "All",
+    q: "",
+  });
+
+  const stats = useMemo(() => {
+    const s = {
+      total: complaints.length,
+      new: 0,
+      in_review: 0,
+      resolved: 0,
+      archived: 0,
+    };
+    complaints.forEach((c) => {
+      if (s[c.status] !== undefined) s[c.status] += 1;
+    });
+    return s;
+  }, [complaints]);
+
+  const filtered = useMemo(() => {
+    const q = filters.q.trim().toLowerCase();
+    return complaints.filter((c) => {
+      if (filters.status !== "All" && c.status !== filters.status) return false;
+      if (filters.type !== "All" && c.type !== filters.type) return false;
+      if (filters.department !== "All" && c.department !== filters.department)
+        return false;
+      if (!q) return true;
+      return (
+        (c.message || "").toLowerCase().includes(q) ||
+        (c.name || "").toLowerCase().includes(q) ||
+        (c.studentId || "").toLowerCase().includes(q)
+      );
+    });
+  }, [complaints, filters]);
+
+  return (
+    <div className="space-y-4">
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <Stat label="Total" value={stats.total} />
+        <Stat label="New" value={stats.new} tone="text-blue-600" />
+        <Stat label="In Review" value={stats.in_review} tone="text-amber-600" />
+        <Stat label="Resolved" value={stats.resolved} tone="text-green-600" />
+        <Stat label="Archived" value={stats.archived} tone="text-gray-500" />
+      </div>
+
+      {/* Toolbar */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+        <input
+          value={filters.q}
+          onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+          placeholder="Search message, name, ID…"
+          className={`${inputCls} sm:max-w-xs`}
+        />
+        <select
+          value={filters.status}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, status: e.target.value }))
+          }
+          className={`${inputCls} sm:w-40`}
+        >
+          <option value="All">All Status</option>
+          <option value="new">New</option>
+          <option value="in_review">In Review</option>
+          <option value="resolved">Resolved</option>
+          <option value="archived">Archived</option>
+        </select>
+        <select
+          value={filters.type}
+          onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}
+          className={`${inputCls} sm:w-40`}
+        >
+          <option value="All">All Types</option>
+          <option value="feedback">Feedback</option>
+          <option value="obijog">Complaint</option>
+          <option value="poramorsho">Suggestion</option>
+        </select>
+        <select
+          value={filters.department}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, department: e.target.value }))
+          }
+          className={`${inputCls} sm:w-52`}
+        >
+          <option value="All">All Departments</option>
+          <option value="diploma">Diploma in Islamic Studies</option>
+          <option value="alemiah">Tarbiyah Allimiyah</option>
+          <option value="kids">Tarbiyah Quran Studies</option>
+          <option value="quran">Quran for Elder</option>
+        </select>
+        <button onClick={refresh} className={btnOutline} disabled={loading}>
+          🔄 Refresh
+        </button>
+      </div>
+
+      {/* Count */}
+      <p className="text-sm text-gray-500">
+        Showing <b>{filtered.length}</b> of <b>{complaints.length}</b>
+      </p>
+
+      {/* Loading / Empty */}
+      {loading && complaints.length === 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
+          Loading complaints…
+        </div>
+      )}
+      {!loading && complaints.length === 0 && (
+        <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+          <p className="text-gray-700 font-semibold">No complaints yet</p>
+          <p className="text-sm text-gray-400 mt-1">
+            নতুন কোনো ফিডব্যাক/অভিযোগ এলে এখানে দেখা যাবে।
+          </p>
+        </div>
+      )}
+
+      {/* List */}
+      {filtered.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+          {filtered.map((c) => (
+            <div
+              key={c._id}
+              className="p-4 flex flex-col sm:flex-row sm:items-start gap-3 hover:bg-gray-50"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#004d5a]/10 text-[#004d5a]">
+                    {COMPLAINT_TYPE_LABEL[c.type] || c.type}
+                  </span>
+                  <ComplaintStatusBadge status={c.status} />
+                  {c.rating > 0 && (
+                    <span className="text-xs text-amber-600">
+                      ★ {c.rating}/5
+                    </span>
+                  )}
+                  <span className="text-xs text-gray-400">
+                    {fmtDate(c.submittedAt)}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-sm text-gray-800 line-clamp-2">
+                  {c.message}
+                </p>
+
+                <p className="mt-1 text-xs text-gray-500">
+                  {c.anonymous ? (
+                    <span className="italic">Anonymous</span>
+                  ) : (
+                    <>
+                      <b>{c.name || "—"}</b>
+                      {c.studentId && <> · ID: {c.studentId}</>}
+                    </>
+                  )}{" "}
+                  · {COMPLAINT_ROLE_LABEL[c.role] || c.role} ·{" "}
+                  {COMPLAINT_DEPT_LABEL[c.department] || c.department}
+                </p>
+              </div>
+
+              <div className="flex gap-3 sm:flex-col sm:items-end shrink-0">
+                <button
+                  onClick={() => onView(c)}
+                  className="text-xs font-semibold text-[#004d5a] hover:underline"
+                >
+                  View
+                </button>
+                <button
+                  onClick={() => onDelete(c)}
+                  className="text-xs font-semibold text-red-600 hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================
 // STUDENT FORM MODAL
 // ============================================================
 const EMPTY_STUDENT = {
@@ -2999,2386 +3220,970 @@ const AnnouncementFormModal = ({ initial, onSave, onCancel, saving }) => {
 // ============================================================
 // MAIN DASHBOARD
 // ============================================================
+// ============================================================
+// MAIN DASHBOARD
+// ============================================================
 const ManagerDashboard = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [month, setMonth] = useState(currentMonth());
+
+  // ===== Data =====
   const [staff, setStaff] = useState([]);
-  const [payroll, setPayroll] = useState({});
-  const [profiles, setProfiles] = useState({ manager: null, chairman: null });
-  const [settings, setSettings] = useState({
-    taxPercent: 5,
-    pfPercent: 5,
-    workingDays: 26,
-    overtimeRate: 200,
-  });
-  const [history, setHistory] = useState([]);
-  const [reports, setReports] = useState([]);
+  const [staffMeta, setStaffMeta] = useState({});
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [batches, setBatches] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [finance, setFinance] = useState(null);
-  const [attendance, setAttendance] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [modal, setModal] = useState(null);
+  const [leaves, setLeaves] = useState([]);
+  const [performance, setPerformance] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [applicants, setApplicants] = useState([]);
+  const [trainings, setTrainings] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [complaints, setComplaints] = useState([]);
+  const [payroll, setPayroll] = useState([]);
+  const [overview, setOverview] = useState({});
+  const [settings, setSettings] = useState({
+    taxPercent: 0,
+    pfPercent: 0,
+    workingDays: 26,
+    overtimeRate: 0,
+  });
+  const [managerProfile, setManagerProfile] = useState(null);
 
-  // Staff Directory filters
+  // ===== UI =====
+  const [loading, setLoading] = useState(false);
+  const [complaintsLoading, setComplaintsLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [modal, setModal] = useState({ type: null, data: null });
+  const [selectedComplaint, setSelectedComplaint] = useState(null);
+  const [complaintEdit, setComplaintEdit] = useState({
+    status: "new",
+    managerNotes: "",
+  });
+  const [savingComplaint, setSavingComplaint] = useState(false);
+
+  // Staff filters
   const [staffSearch, setStaffSearch] = useState("");
-  const [staffMeta, setStaffMeta] = useState(undefined);
   const [staffDeptFilter, setStaffDeptFilter] = useState("All");
   const [staffEmpFilter, setStaffEmpFilter] = useState("All");
   const [staffStatusFilter, setStaffStatusFilter] = useState("All");
 
-  // Filter states
-  const [studentDept, setStudentDept] = useState("All");
-  const [studentBatchId, setStudentBatchId] = useState("All");
-  const [teacherDept, setTeacherDept] = useState("All");
+  // ===== Auth check =====
+  useEffect(() => {
+    if (!getToken()) navigate("/manager/login");
+  }, [navigate]);
 
-  // Modal states
-  const [studentModal, setStudentModal] = useState(null);
-  const [teacherModal, setTeacherModal] = useState(null);
-  const [batchModal, setBatchModal] = useState(null);
-
-  const [appointments, setAppointments] = useState([]);
-  const [appointmentStatus, setAppointmentStatus] = useState("All");
-  const [appointmentModal, setAppointmentModal] = useState(null);
-  const [attendanceRecords, setAttendanceRecords] = useState([]);
-  const [attendanceDate, setAttendanceDate] = useState(
-    new Date().toISOString().slice(0, 10),
-  );
-  const [leaves, setLeaves] = useState([]);
-  const [leaveStatus, setLeaveStatus] = useState("All");
-  const [leaveModal, setLeaveModal] = useState(null);
-  const [performance, setPerformance] = useState([]);
-  const [performanceModal, setPerformanceModal] = useState(null);
-  const [jobs, setJobs] = useState([]);
-  const [applicants, setApplicants] = useState([]);
-  const [jobModal, setJobModal] = useState(null);
-  const [applicantModal, setApplicantModal] = useState(null);
-  const [recruitmentTab, setRecruitmentTab] = useState("jobs");
-  const [trainings, setTrainings] = useState([]);
-  const [trainingModal, setTrainingModal] = useState(null);
-  const [documents, setDocuments] = useState([]);
-  const [documentModal, setDocumentModal] = useState(null);
-  const [announcements, setAnnouncements] = useState([]);
-  const [announcementModal, setAnnouncementModal] = useState(null);
-
-  const flash = (m) => {
-    setNotice(m);
-    setTimeout(() => setNotice(""), 3000);
-  };
-
-  const handleErr = useCallback(
-    (err) => {
-      if (err.code === 401) {
-        clearToken();
-        navigate("/manager-login", { replace: true });
-      } else setError(err.message);
+  // ===== Safe API (handles 401) =====
+  const safeApi = useCallback(
+    async (path, options) => {
+      try {
+        return await api(path, options);
+      } catch (e) {
+        if (e.code === 401) {
+          clearToken();
+          navigate("/manager/login");
+          return null;
+        }
+        throw e;
+      }
     },
     [navigate],
   );
 
-  const logout = useCallback(() => {
-    clearToken();
-    navigate("/", { replace: true });
-  }, [navigate]);
-
-  const loadAll = useCallback(
-    async (m = month) => {
-      setLoading(true);
-      setError("");
-      try {
-        const [
-          p,
-          s,
-          pay,
-          hist,
-          rep,
-          st,
-          stu,
-          tea,
-          bat,
-          notif,
-          fin,
-          att,
-          apt,
-          attRecords,
-          lv,
-          perf,
-          jb,
-          appl,
-          trn,
-          docs,
-          anns,
-        ] = await Promise.all([
-          api("/profile").catch(() => ({ manager: null, chairman: null })),
-          api("/staff"), // ← critical
-          api(`/payroll?month=${m}`).catch(() => ({ payroll: {} })),
-          api("/history").catch(() => ({ items: [] })),
-          api(`/reports?year=${m.slice(0, 4)}`).catch(() => ({ months: [] })),
-          api("/settings").catch(() => null),
-          api("/students").catch(() => ({ items: [] })),
-          api("/teachers").catch(() => ({ items: [] })),
-          api("/batches").catch(() => ({ items: [] })),
-          api("/notifications").catch(() => ({ items: [] })),
-          api(`/finance/summary?month=${m}`).catch(() => null),
-          api("/attendance/summary").catch(() => null),
-          api("/appointments").catch(() => ({ items: [] })),
-          api(`/attendance/records?date=${attendanceDate}`).catch(() => ({
-            items: [],
-          })),
-          api("/leaves").catch(() => ({ items: [] })),
-          api("/performance").catch(() => ({ items: [] })),
-          api("/jobs").catch(() => ({ items: [] })),
-          api("/applicants").catch(() => ({ items: [] })),
-          api("/trainings").catch(() => ({ items: [] })),
-          api("/documents").catch(() => ({ items: [] })),
-          api("/announcements").catch(() => ({ items: [] })),
-        ]);
-
-        console.log("[/staff raw]", s); // ← debug (পরে সরাতে পারো)
-
-        setProfiles(p || { manager: null, chairman: null });
-
-        // ✅ Staff — MongoDB staff_seed থেকে
-        const staffList = pickItems(s, "staff").map(normStaff);
-        setStaff(staffList);
-        setStaffMeta(s?.meta || { total: staffList.length });
-
-        setPayroll(pay?.payroll || {});
-        setHistory(pickItems(hist));
-        setReports(rep?.months || []);
-        if (st) setSettings((prev) => ({ ...prev, ...st }));
-
-        setStudents(pickItems(stu));
-        setTeachers(pickItems(tea));
-        setBatches(pickItems(bat));
-        setNotifications(pickItems(notif));
-        setFinance(fin);
-        setAttendance(att);
-        setAppointments(pickItems(apt));
-        setAttendanceRecords(pickItems(attRecords));
-        setLeaves(pickItems(lv));
-        setPerformance(pickItems(perf));
-        setJobs(pickItems(jb));
-        setApplicants(pickItems(appl));
-        setTrainings(pickItems(trn));
-        setDocuments(pickItems(docs));
-        setAnnouncements(pickItems(anns));
-      } catch (err) {
-        handleErr(err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [month, attendanceDate, handleErr],
-  );
-
-  useEffect(() => {
-    if (!getToken()) {
-      navigate("/manager-login", { replace: true });
-      return;
-    }
-    loadAll(month);
-  }, [navigate, month, loadAll]);
-
-  // ===== STAFF =====
-  const saveStaff = async (data) => {
-    setSaving(true);
-    setError("");
+  // ===== Loaders =====
+  const loadStaff = useCallback(async () => {
+    setLoading(true);
     try {
-      if (modal?.data) {
-        const { staff: updated } = await api(`/staff/${modal.data._id}`, {
-          method: "PUT",
-          body: JSON.stringify(data),
-        });
-        setStaff((prev) =>
-          prev.map((s) => (s._id === updated._id ? updated : s)),
-        );
-        flash("Staff updated.");
-      } else {
-        const { staff: created } = await api("/staff", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setStaff((prev) => [...prev, created]);
-        flash("Staff created.");
+      const res = await safeApi("/staff");
+      if (res) {
+        const list = pickItems(res, "staff").map(normStaff);
+        setStaff(list);
+        setStaffMeta({ source: "api", collection: "staff" });
       }
-      setModal(null);
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      console.error("loadStaff:", e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadStudents = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await safeApi("/students");
+      if (res) setStudents(pickItems(res, "students"));
+    } catch (e) {
+      console.error("loadStudents:", e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadTeachers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await safeApi("/teachers");
+      if (res) setTeachers(pickItems(res, "teachers"));
+    } catch (e) {
+      console.error("loadTeachers:", e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadBatches = useCallback(async () => {
+    try {
+      const res = await safeApi("/batches");
+      if (res) setBatches(pickItems(res, "batches"));
+    } catch (e) {
+      console.error("loadBatches:", e.message);
+    }
+  }, [safeApi]);
+
+  const loadComplaints = useCallback(async () => {
+    setComplaintsLoading(true);
+    try {
+      const res = await safeApi("/complaints");
+      if (res) setComplaints(pickItems(res, "complaints"));
+    } catch (e) {
+      console.error("loadComplaints:", e.message);
+    } finally {
+      setComplaintsLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadLeaves = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await safeApi("/leaves");
+      if (res) setLeaves(pickItems(res, "leaves"));
+    } catch (e) {
+      console.error("loadLeaves:", e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadPerformance = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await safeApi("/performance");
+      if (res) setPerformance(pickItems(res, "performance"));
+    } catch (e) {
+      console.error("loadPerformance:", e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadRecruitment = useCallback(async () => {
+    try {
+      const [j, a] = await Promise.all([
+        safeApi("/jobs").catch(() => null),
+        safeApi("/applicants").catch(() => null),
+      ]);
+      if (j) setJobs(pickItems(j, "jobs"));
+      if (a) setApplicants(pickItems(a, "applicants"));
+    } catch (e) {
+      console.error("loadRecruitment:", e.message);
+    }
+  }, [safeApi]);
+
+  const loadTraining = useCallback(async () => {
+    try {
+      const res = await safeApi("/trainings");
+      if (res) setTrainings(pickItems(res, "trainings"));
+    } catch (e) {
+      console.error("loadTraining:", e.message);
+    }
+  }, [safeApi]);
+
+  const loadDocuments = useCallback(async () => {
+    try {
+      const res = await safeApi("/documents");
+      if (res) setDocuments(pickItems(res, "documents"));
+    } catch (e) {
+      console.error("loadDocuments:", e.message);
+    }
+  }, [safeApi]);
+
+  const loadAnnouncements = useCallback(async () => {
+    try {
+      const res = await safeApi("/announcements");
+      if (res) setAnnouncements(pickItems(res, "announcements"));
+    } catch (e) {
+      console.error("loadAnnouncements:", e.message);
+    }
+  }, [safeApi]);
+
+  const loadPayroll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await safeApi(`/payroll?month=${month}`);
+      if (res) setPayroll(pickItems(res, "payroll"));
+    } catch (e) {
+      console.error("loadPayroll:", e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [safeApi, month]);
+
+  // ===== Initial load =====
+  useEffect(() => {
+    (async () => {
+      const [ov, prof, st] = await Promise.all([
+        safeApi("/overview").catch(() => null),
+        safeApi("/profile").catch(() => null),
+        safeApi("/settings").catch(() => null),
+      ]);
+      if (ov) setOverview(ov);
+      if (prof) setManagerProfile(prof.profile || prof);
+      if (st) setSettings((s) => ({ ...s, ...(st.settings || st) }));
+    })();
+  }, [safeApi]);
+
+  // ===== Tab-based loading =====
+  useEffect(() => {
+    if (tab === "staff") loadStaff();
+    else if (tab === "complaints") loadComplaints();
+    else if (tab === "students") {
+      loadStudents();
+      loadBatches();
+    } else if (tab === "teachers") loadTeachers();
+    else if (tab === "batches") loadBatches();
+    else if (tab === "leaves") {
+      loadLeaves();
+      if (staff.length === 0) loadStaff();
+    } else if (tab === "performance") {
+      loadPerformance();
+      if (staff.length === 0) loadStaff();
+    } else if (tab === "recruitment") loadRecruitment();
+    else if (tab === "training") {
+      loadTraining();
+      if (staff.length === 0) loadStaff();
+    } else if (tab === "documents") {
+      loadDocuments();
+      if (staff.length === 0) loadStaff();
+    } else if (tab === "announcements") loadAnnouncements();
+    else if (tab === "payroll") {
+      loadPayroll();
+      if (staff.length === 0) loadStaff();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  // ===== Logout =====
+  const logout = () => {
+    if (!window.confirm("Log out from manager dashboard?")) return;
+    clearToken();
+    navigate("/manager/login");
+  };
+
+  // ===== Generic save helper =====
+  const saveEntity = async (endpoint, form, id) => {
+    setSaving(true);
+    try {
+      const res = id
+        ? await safeApi(`${endpoint}/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(form),
+          })
+        : await safeApi(endpoint, {
+            method: "POST",
+            body: JSON.stringify(form),
+          });
+      setModal({ type: null, data: null });
+      return res;
+    } catch (e) {
+      alert(e.message || "Save failed");
+      return null;
     } finally {
       setSaving(false);
     }
+  };
+
+  // ===== Staff CRUD =====
+  const saveStaff = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/staff", form, id);
+    if (res) loadStaff();
   };
   const deleteStaff = async (s) => {
-    if (!window.confirm(`Delete ${s.name}?`)) return;
+    if (!window.confirm(`Delete ${s.name || "this staff"}?`)) return;
     try {
-      await api(`/staff/${s._id}`, { method: "DELETE" });
+      await safeApi(`/staff/${s._id}`, { method: "DELETE" });
       setStaff((prev) => prev.filter((x) => x._id !== s._id));
-      flash("Staff deleted.");
-    } catch (err) {
-      handleErr(err);
+      setModal({ type: null, data: null });
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== PAYROLL =====
-  const generatePayroll = async () => {
-    setSaving(true);
-    try {
-      const { payroll: p } = await api("/payroll/generate", {
-        method: "POST",
-        body: JSON.stringify({ month }),
-      });
-      setPayroll(p);
-      flash("Payroll generated.");
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const saveSlip = async (slip, markPaid) => {
-    setSaving(true);
-    try {
-      const payload = { ...slip, status: markPaid ? "paid" : slip.status };
-      if (markPaid && !slip.paidAt) payload.paidAt = new Date().toISOString();
-      const { slip: updated } = await api(`/payroll/${slip.staffId}`, {
-        method: "PUT",
-        body: JSON.stringify(payload),
-      });
-      setPayroll((prev) => ({ ...prev, [slip.staffId]: updated }));
-      flash(markPaid ? "Salary marked as paid." : "Draft saved.");
-      if (markPaid) setModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const bulkPay = async (slips) => {
-    if (!slips.length) return;
-    if (!window.confirm(`Mark ${slips.length} salary records as paid?`)) return;
-    setSaving(true);
-    try {
-      await api("/payroll/bulk-pay", {
-        method: "POST",
-        body: JSON.stringify({ month, staffIds: slips.map((s) => s.staffId) }),
-      });
-      const { payroll: p } = await api(`/payroll?month=${month}`);
-      setPayroll(p);
-      flash(`${slips.length} salaries marked as paid.`);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // ===== PROFILES =====
-  const saveProfile = async (role, data, exists) => {
-    setSaving(true);
-    try {
-      const { profile } = await api(`/profile/${role}`, {
-        method: exists ? "PUT" : "POST",
-        body: JSON.stringify(data),
-      });
-      setProfiles((p) => ({ ...p, [role]: profile }));
-      flash(exists ? "Profile updated." : "Profile created.");
-      return true;
-    } catch (err) {
-      handleErr(err);
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
-  const deleteProfile = async (role, title) => {
-    if (!window.confirm(`Delete ${title} profile?`)) return;
-    try {
-      await api(`/profile/${role}`, { method: "DELETE" });
-      setProfiles((p) => ({ ...p, [role]: null }));
-      flash("Profile deleted.");
-    } catch (err) {
-      handleErr(err);
-    }
-  };
-  const saveSettings = async (next) => {
-    setSaving(true);
-    try {
-      const st = await api("/settings", {
-        method: "PUT",
-        body: JSON.stringify(next),
-      });
-      setSettings(st);
-      flash("Settings saved.");
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // ===== BATCHES =====
-  const saveBatch = async (data) => {
-    setSaving(true);
-    setError("");
-    try {
-      if (batchModal?.data?._id) {
-        // Backend API for updating batch (Assuming it exists or using Manager endpoint)
-        const { batch: updated } = await api(
-          `/batches/${batchModal.data._id}`,
-          {
-            method: "PUT",
-            body: JSON.stringify(data),
-          },
-        );
-        setBatches((prev) =>
-          prev.map((b) => (b._id === updated._id ? updated : b)),
-        );
-        flash("Batch updated.");
-      } else {
-        const { batch: created } = await api("/batches", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setBatches((prev) => [...prev, created]);
-        flash("Batch created.");
-      }
-      setBatchModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const deleteBatch = async (b) => {
-    if (!window.confirm(`Delete batch "${b.name}"?`)) return;
-    try {
-      await api(`/batches/${b._id}`, { method: "DELETE" });
-      setBatches((prev) => prev.filter((x) => x._id !== b._id));
-      flash("Batch deleted.");
-    } catch (err) {
-      handleErr(err);
-    }
-  };
-
-  // ===== STUDENTS =====
-  const saveStudent = async (data) => {
-    setSaving(true);
-    setError("");
-    try {
-      if (studentModal?.data?._id) {
-        const { student: updated } = await api(
-          `/students/${studentModal.data._id}`,
-          { method: "PUT", body: JSON.stringify(data) },
-        );
-        setStudents((prev) =>
-          prev.map((s) => (s._id === updated._id ? updated : s)),
-        );
-        flash("Student updated.");
-      } else {
-        const { student: created } = await api("/students", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setStudents((prev) => [created, ...prev]);
-        flash("Student added.");
-      }
-      setStudentModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  // ===== Students CRUD =====
+  const saveStudent = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/students", form, id);
+    if (res) loadStudents();
   };
   const deleteStudent = async (s) => {
-    if (!window.confirm(`Delete "${s.name}"?`)) return;
+    if (!window.confirm(`Delete ${s.name}?`)) return;
     try {
-      await api(`/students/${s._id}`, { method: "DELETE" });
+      await safeApi(`/students/${s._id}`, { method: "DELETE" });
       setStudents((prev) => prev.filter((x) => x._id !== s._id));
-      flash("Student deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== TEACHERS =====
-  const saveTeacher = async (data) => {
-    setSaving(true);
-    setError("");
-    try {
-      if (teacherModal?.data?._id) {
-        const { teacher: updated } = await api(
-          `/teachers/${teacherModal.data._id}`,
-          { method: "PUT", body: JSON.stringify(data) },
-        );
-        setTeachers((prev) =>
-          prev.map((t) => (t._id === updated._id ? updated : t)),
-        );
-        flash("Teacher updated.");
-      } else {
-        const { teacher: created } = await api("/teachers", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setTeachers((prev) => [created, ...prev]);
-        flash("Teacher added.");
-      }
-      setTeacherModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  // ===== Teachers CRUD =====
+  const saveTeacher = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/teachers", form, id);
+    if (res) loadTeachers();
   };
   const deleteTeacher = async (t) => {
-    if (!window.confirm(`Delete teacher "${t.name}"?`)) return;
+    if (!window.confirm(`Delete ${t.name}?`)) return;
     try {
-      await api(`/teachers/${t._id}`, { method: "DELETE" });
+      await safeApi(`/teachers/${t._id}`, { method: "DELETE" });
       setTeachers((prev) => prev.filter((x) => x._id !== t._id));
-      flash("Teacher deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== APPOINTMENTS =====
-  const updateAppointmentStatus = async (a, status) => {
-    try {
-      const { appointment } = await api(`/appointments/${a._id}`, {
-        method: "PUT",
-        body: JSON.stringify({ status, isRead: true }),
-      });
-      setAppointments((prev) =>
-        prev.map((x) => (x._id === appointment._id ? appointment : x)),
-      );
-      flash(`Status → ${status}`);
-    } catch (err) {
-      handleErr(err);
-    }
+  // ===== Batches CRUD =====
+  const saveBatch = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/batches", form, id);
+    if (res) loadBatches();
   };
-  const markAppointmentRead = async (a) => {
-    if (a.isRead) return;
+  const deleteBatch = async (b) => {
+    if (!window.confirm(`Delete ${b.name}?`)) return;
     try {
-      const { appointment } = await api(`/appointments/${a._id}`, {
-        method: "PUT",
-        body: JSON.stringify({ isRead: true }),
-      });
-      setAppointments((prev) =>
-        prev.map((x) => (x._id === appointment._id ? appointment : x)),
-      );
-    } catch {
-      /* silent */
-    }
-  };
-  const deleteAppointment = async (a) => {
-    if (!window.confirm(`Delete appointment from "${a.fullName}"?`)) return;
-    try {
-      await api(`/appointments/${a._id}`, { method: "DELETE" });
-      setAppointments((prev) => prev.filter((x) => x._id !== a._id));
-      flash("Appointment deleted.");
-    } catch (err) {
-      handleErr(err);
+      await safeApi(`/batches/${b._id}`, { method: "DELETE" });
+      setBatches((prev) => prev.filter((x) => x._id !== b._id));
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== ATTENDANCE =====
-  const markAttendance = async (staffMember, status) => {
-    try {
-      const { record } = await api("/attendance/records", {
-        method: "POST",
-        body: JSON.stringify({
-          staffId: staffMember._id,
-          staffName: staffMember.name,
-          date: attendanceDate,
-          status,
-        }),
-      });
-      setAttendanceRecords((prev) => {
-        const idx = prev.findIndex(
-          (r) => r.staffId === record.staffId && r.date === record.date,
-        );
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = record;
-          return copy;
-        }
-        return [record, ...prev];
-      });
-      flash(`Marked ${status}`);
-    } catch (err) {
-      handleErr(err);
-    }
-  };
-  const bulkMarkPresent = async () => {
-    if (
-      !window.confirm(`Mark all active staff as Present for ${attendanceDate}?`)
-    )
-      return;
-    try {
-      const records = staff
-        .filter((s) => s.status === "Active")
-        .map((s) => ({ staffId: s._id, staffName: s.name, status: "Present" }));
-      await api("/attendance/bulk", {
-        method: "POST",
-        body: JSON.stringify({ date: attendanceDate, records }),
-      });
-      const { items } = await api(`/attendance/records?date=${attendanceDate}`);
-      setAttendanceRecords(items || []);
-      flash("Bulk attendance marked.");
-    } catch (err) {
-      handleErr(err);
-    }
-  };
-
-  // ===== LEAVES =====
-  const saveLeave = async (data) => {
-    setSaving(true);
-    try {
-      if (leaveModal?.data?._id) {
-        const { leave } = await api(`/leaves/${leaveModal.data._id}`, {
-          method: "PUT",
-          body: JSON.stringify(data),
-        });
-        setLeaves((prev) => prev.map((l) => (l._id === leave._id ? leave : l)));
-        flash("Leave updated.");
-      } else {
-        const { leave } = await api("/leaves", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setLeaves((prev) => [leave, ...prev]);
-        flash("Leave request created.");
-      }
-      setLeaveModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const updateLeaveStatus = async (l, status) => {
-    try {
-      const { leave } = await api(`/leaves/${l._id}`, {
-        method: "PUT",
-        body: JSON.stringify({ status }),
-      });
-      setLeaves((prev) => prev.map((x) => (x._id === leave._id ? leave : x)));
-      flash(`Leave ${status}`);
-    } catch (err) {
-      handleErr(err);
-    }
+  // ===== Leaves =====
+  const saveLeave = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/leaves", form, id);
+    if (res) loadLeaves();
   };
   const deleteLeave = async (l) => {
-    if (!window.confirm(`Delete leave request?`)) return;
+    if (!window.confirm("Delete this leave request?")) return;
     try {
-      await api(`/leaves/${l._id}`, { method: "DELETE" });
+      await safeApi(`/leaves/${l._id}`, { method: "DELETE" });
       setLeaves((prev) => prev.filter((x) => x._id !== l._id));
-      flash("Leave deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== PERFORMANCE =====
-  const savePerformance = async (data) => {
-    setSaving(true);
-    try {
-      if (performanceModal?.data?._id) {
-        const { review } = await api(
-          `/performance/${performanceModal.data._id}`,
-          { method: "PUT", body: JSON.stringify(data) },
-        );
-        setPerformance((prev) =>
-          prev.map((p) => (p._id === review._id ? review : p)),
-        );
-        flash("Review updated.");
-      } else {
-        const { review } = await api("/performance", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setPerformance((prev) => [review, ...prev]);
-        flash("Review created.");
-      }
-      setPerformanceModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  // ===== Performance =====
+  const savePerformance = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/performance", form, id);
+    if (res) loadPerformance();
   };
   const deletePerformance = async (p) => {
-    if (!window.confirm(`Delete review?`)) return;
+    if (!window.confirm("Delete this review?")) return;
     try {
-      await api(`/performance/${p._id}`, { method: "DELETE" });
+      await safeApi(`/performance/${p._id}`, { method: "DELETE" });
       setPerformance((prev) => prev.filter((x) => x._id !== p._id));
-      flash("Review deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== JOBS =====
-  const saveJob = async (data) => {
-    setSaving(true);
-    try {
-      if (jobModal?.data?._id) {
-        const { job } = await api(`/jobs/${jobModal.data._id}`, {
-          method: "PUT",
-          body: JSON.stringify(data),
-        });
-        setJobs((prev) => prev.map((j) => (j._id === job._id ? job : j)));
-        flash("Job updated.");
-      } else {
-        const { job } = await api("/jobs", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setJobs((prev) => [job, ...prev]);
-        flash("Job posted.");
-      }
-      setJobModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  // ===== Recruitment =====
+  const saveJob = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/jobs", form, id);
+    if (res) loadRecruitment();
   };
   const deleteJob = async (j) => {
-    if (!window.confirm(`Delete job "${j.title}"?`)) return;
+    if (!window.confirm(`Delete ${j.title}?`)) return;
     try {
-      await api(`/jobs/${j._id}`, { method: "DELETE" });
+      await safeApi(`/jobs/${j._id}`, { method: "DELETE" });
       setJobs((prev) => prev.filter((x) => x._id !== j._id));
-      flash("Job deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
-
-  // ===== APPLICANTS =====
-  const saveApplicant = async (data) => {
-    setSaving(true);
-    try {
-      if (applicantModal?.data?._id) {
-        const { applicant } = await api(
-          `/applicants/${applicantModal.data._id}`,
-          { method: "PUT", body: JSON.stringify(data) },
-        );
-        setApplicants((prev) =>
-          prev.map((a) => (a._id === applicant._id ? applicant : a)),
-        );
-        flash("Applicant updated.");
-      } else {
-        const { applicant } = await api("/applicants", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setApplicants((prev) => [applicant, ...prev]);
-        flash("Applicant added.");
-      }
-      setApplicantModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  const saveApplicant = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/applicants", form, id);
+    if (res) loadRecruitment();
   };
   const deleteApplicant = async (a) => {
-    if (!window.confirm(`Delete applicant?`)) return;
+    if (!window.confirm(`Delete ${a.name}?`)) return;
     try {
-      await api(`/applicants/${a._id}`, { method: "DELETE" });
+      await safeApi(`/applicants/${a._id}`, { method: "DELETE" });
       setApplicants((prev) => prev.filter((x) => x._id !== a._id));
-      flash("Applicant deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== TRAININGS =====
-  const saveTraining = async (data) => {
-    setSaving(true);
-    try {
-      if (trainingModal?.data?._id) {
-        const { training } = await api(`/trainings/${trainingModal.data._id}`, {
-          method: "PUT",
-          body: JSON.stringify(data),
-        });
-        setTrainings((prev) =>
-          prev.map((t) => (t._id === training._id ? training : t)),
-        );
-        flash("Training updated.");
-      } else {
-        const { training } = await api("/trainings", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setTrainings((prev) => [training, ...prev]);
-        flash("Training created.");
-      }
-      setTrainingModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  // ===== Training =====
+  const saveTraining = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/trainings", form, id);
+    if (res) loadTraining();
   };
   const deleteTraining = async (t) => {
-    if (!window.confirm(`Delete training "${t.title}"?`)) return;
+    if (!window.confirm(`Delete ${t.title}?`)) return;
     try {
-      await api(`/trainings/${t._id}`, { method: "DELETE" });
+      await safeApi(`/trainings/${t._id}`, { method: "DELETE" });
       setTrainings((prev) => prev.filter((x) => x._id !== t._id));
-      flash("Training deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== DOCUMENTS =====
-  const saveDocument = async (data) => {
-    setSaving(true);
-    try {
-      const { document } = await api("/documents", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
-      setDocuments((prev) => [document, ...prev]);
-      flash("Document added.");
-      setDocumentModal(null);
-    } catch (err) {
-      handleErr(err);
-    } finally {
-      setSaving(false);
-    }
+  // ===== Documents =====
+  const saveDocument = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/documents", form, id);
+    if (res) loadDocuments();
   };
   const deleteDocument = async (d) => {
-    if (!window.confirm(`Delete document "${d.title}"?`)) return;
+    if (!window.confirm(`Delete ${d.title}?`)) return;
     try {
-      await api(`/documents/${d._id}`, { method: "DELETE" });
+      await safeApi(`/documents/${d._id}`, { method: "DELETE" });
       setDocuments((prev) => prev.filter((x) => x._id !== d._id));
-      flash("Document deleted.");
-    } catch (err) {
-      handleErr(err);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== ANNOUNCEMENTS =====
-  const saveAnnouncement = async (data) => {
+  // ===== Announcements =====
+  const saveAnnouncement = async (form) => {
+    const id = modal.data?._id;
+    const res = await saveEntity("/announcements", form, id);
+    if (res) loadAnnouncements();
+  };
+  const deleteAnnouncement = async (a) => {
+    if (!window.confirm(`Delete ${a.title}?`)) return;
+    try {
+      await safeApi(`/announcements/${a._id}`, { method: "DELETE" });
+      setAnnouncements((prev) => prev.filter((x) => x._id !== a._id));
+    } catch (e) {
+      alert(e.message || "Delete failed");
+    }
+  };
+
+  // ===== Complaints =====
+  const openComplaint = (c) => {
+    setSelectedComplaint(c);
+    setComplaintEdit({
+      status: c.status || "new",
+      managerNotes: c.managerNotes || "",
+    });
+  };
+  const saveComplaint = async () => {
+    if (!selectedComplaint) return;
+    setSavingComplaint(true);
+    try {
+      const res = await safeApi(`/complaints/${selectedComplaint._id}`, {
+        method: "PATCH",
+        body: JSON.stringify(complaintEdit),
+      });
+      setComplaints((prev) =>
+        prev.map((c) =>
+          c._id === selectedComplaint._id
+            ? res?.complaint || { ...c, ...complaintEdit }
+            : c,
+        ),
+      );
+      setSelectedComplaint(null);
+    } catch (e) {
+      alert(e.message || "Update failed");
+    } finally {
+      setSavingComplaint(false);
+    }
+  };
+  const deleteComplaint = async (c) => {
+    if (!window.confirm("Delete this complaint permanently?")) return;
+    try {
+      await safeApi(`/complaints/${c._id}`, { method: "DELETE" });
+      setComplaints((prev) => prev.filter((x) => x._id !== c._id));
+      if (selectedComplaint?._id === c._id) setSelectedComplaint(null);
+    } catch (e) {
+      alert(e.message || "Delete failed");
+    }
+  };
+
+  // ===== Settings =====
+  const saveSettings = async (form) => {
     setSaving(true);
     try {
-      if (announcementModal?.data?._id) {
-        const { announcement } = await api(
-          `/announcements/${announcementModal.data._id}`,
-          { method: "PUT", body: JSON.stringify(data) },
-        );
-        setAnnouncements((prev) =>
-          prev.map((a) => (a._id === announcement._id ? announcement : a)),
-        );
-        flash("Announcement updated.");
-      } else {
-        const { announcement } = await api("/announcements", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        setAnnouncements((prev) => [announcement, ...prev]);
-        flash("Announcement posted.");
-      }
-      setAnnouncementModal(null);
-    } catch (err) {
-      handleErr(err);
+      await safeApi("/settings", {
+        method: "PUT",
+        body: JSON.stringify(form),
+      });
+      setSettings(form);
+      alert("Settings saved");
+    } catch (e) {
+      alert(e.message || "Save failed");
     } finally {
       setSaving(false);
     }
   };
-  const deleteAnnouncement = async (a) => {
-    if (!window.confirm(`Delete announcement?`)) return;
+
+  // ===== Profile =====
+  const saveProfile = async (role, form, exists) => {
+    setSaving(true);
     try {
-      await api(`/announcements/${a._id}`, { method: "DELETE" });
-      setAnnouncements((prev) => prev.filter((x) => x._id !== a._id));
-      flash("Announcement deleted.");
-    } catch (err) {
-      handleErr(err);
+      const res = exists
+        ? await safeApi(`/profile`, {
+            method: "PUT",
+            body: JSON.stringify(form),
+          })
+        : await safeApi(`/profile`, {
+            method: "POST",
+            body: JSON.stringify(form),
+          });
+      setManagerProfile(res?.profile || form);
+      return true;
+    } catch (e) {
+      alert(e.message || "Save failed");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+  const deleteProfile = async () => {
+    if (!window.confirm("Delete profile?")) return;
+    try {
+      await safeApi("/profile", { method: "DELETE" });
+      setManagerProfile(null);
+    } catch (e) {
+      alert(e.message || "Delete failed");
     }
   };
 
-  // ===== COMPUTED =====
-  const filteredAppointments =
-    appointmentStatus === "All"
-      ? appointments
-      : appointments.filter((a) => a.status === appointmentStatus);
-
-  const deptBatches = batches.filter((b) =>
-    studentDept === "All"
-      ? true
-      : String(b.department || "").toLowerCase() === studentDept.toLowerCase(),
-  );
-
-  const filteredStudents = students.filter((s) => {
-    const matchDept =
-      studentDept === "All" ||
-      String(s.department || "").toLowerCase() === studentDept.toLowerCase();
-    if (!matchDept) return false;
-
-    if (studentBatchId !== "All") {
-      return String(s.batchId) === String(studentBatchId);
+  // ===== Payroll =====
+  const saveSalarySlip = async (slip, markPaid) => {
+    setSaving(true);
+    try {
+      const body = { ...slip, status: markPaid ? "paid" : "draft" };
+      if (markPaid) body.paidAt = new Date().toISOString();
+      await safeApi(`/payroll/${slip._id || "new"}`, {
+        method: slip._id ? "PUT" : "POST",
+        body: JSON.stringify(body),
+      });
+      setModal({ type: null, data: null });
+      loadPayroll();
+    } catch (e) {
+      alert(e.message || "Save failed");
+    } finally {
+      setSaving(false);
     }
-
-    return true;
-  });
-
-  const filteredTeachers =
-    teacherDept === "All"
-      ? teachers
-      : teachers.filter(
-          (t) =>
-            String(t.department || "").toLowerCase() ===
-            teacherDept.toLowerCase(),
-        );
-
-  const go = (k) => {
-    setTab(k);
-    setMenuOpen(false);
   };
 
-  const activeStaff = staff.filter((s) => s.status === "Active");
-  const staffDepartments = [
-    ...new Set(
-      staff.map((s) => String(s.department || "").trim()).filter(Boolean),
-    ),
-  ].sort();
-  const filteredStaff = staff.filter((s) => {
-    if (staffDeptFilter !== "All" && (s.department || "") !== staffDeptFilter)
-      return false;
-    if (staffEmpFilter !== "All" && (s.employmentType || "") !== staffEmpFilter)
-      return false;
-    if (staffStatusFilter !== "All" && (s.status || "") !== staffStatusFilter)
-      return false;
-    const q = staffSearch.trim().toLowerCase();
-    if (!q) return true;
-    return [
-      s.employeeId,
-      s.name,
-      s.designation,
-      s.department,
-      s.phone,
-      s.email,
-      s.remarks,
-      s.bank?.accountName,
-      s.bank?.accountNumber,
-      s.bank?.bankName,
-    ].some((v) =>
-      String(v || "")
-        .toLowerCase()
-        .includes(q),
-    );
-  });
-  const monthPay = Object.values(payroll);
-  const monthTotal = monthPay.reduce((a, p) => a + payrollCalc(p).net, 0);
-  const monthPaid = monthPay
-    .filter((p) => p.status === "paid")
-    .reduce((a, p) => a + payrollCalc(p).net, 0);
-  const current = MENU.find((m) => m.key === tab);
+  // ============================================================
+  // RENDER
+  // ============================================================
+  const currentMenuItem = MENU.find((m) => m.key === tab);
 
   return (
-    <div className="min-h-screen bg-gray-50 lg:flex">
-      {menuOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
-          onClick={() => setMenuOpen(false)}
-        />
-      )}
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#004d5a] text-white flex flex-col transform transition-transform lg:static lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}
-      >
-        <div className="p-4 border-b border-white/10">
-          <Link to="/" className="inline-block bg-white rounded-md px-2 py-1">
-            <img src={logo} alt="Tarbiyah" className="h-9 w-auto" />
-          </Link>
-          <p className="text-xs text-teal-200 mt-2">Manager Portal</p>
-        </div>
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {MENU.map((m) => (
-            <button
-              key={m.key}
-              onClick={() => go(m.key)}
-              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition ${tab === m.key ? "bg-white text-[#004d5a]" : "text-teal-50 hover:bg-white/10"}`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </nav>
-        <div className="p-3 border-t border-white/10">
+    <div className="min-h-screen bg-[#f1f5f3] text-gray-800">
+      {/* Header */}
+      <header className="bg-[#004d5a] text-white sticky top-0 z-30 shadow-md">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            className="md:hidden text-2xl w-9 h-9 rounded hover:bg-white/10"
+            aria-label="Menu"
+          >
+            ☰
+          </button>
+          <img src={logo} alt="Tarbiyah" className="h-9 w-auto" />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs opacity-80">Tarbiyah Online Academy</p>
+            <h1 className="text-base sm:text-lg font-bold truncate">
+              Manager Dashboard
+            </h1>
+          </div>
+          <span className="hidden sm:block text-sm opacity-90">
+            {managerProfile?.name || "Manager"}
+          </span>
           <button
             onClick={logout}
-            className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold bg-white/10 hover:bg-white/20"
+            className="text-xs sm:text-sm bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded"
           >
-            Log out
+            Logout
           </button>
         </div>
-      </aside>
+      </header>
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center gap-3">
-          <button
-            onClick={() => setMenuOpen(true)}
-            className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-gray-100"
-          >
-            <svg
-              className="w-6 h-6 text-[#004d5a]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          </button>
-          <h1 className="text-lg sm:text-xl font-bold text-[#004d5a] flex-1 truncate">
-            {current?.label || "Dashboard"}
-          </h1>
-          {profiles.manager && (
-            <button
-              onClick={() => go("manager")}
-              className="flex items-center gap-2 rounded-full hover:bg-gray-100 pr-3"
-            >
-              <Avatar
-                name={profiles.manager.name}
-                photo={profiles.manager.photo}
-                size="w-9 h-9"
-              />
-              <span className="hidden sm:block text-sm font-medium text-gray-700">
-                {profiles.manager.name}
-              </span>
-            </button>
-          )}
-        </header>
+      <div className="flex">
+        {/* Sidebar */}
+        <aside
+          className={`${
+            menuOpen ? "block" : "hidden"
+          } md:block w-full md:w-64 bg-white border-r border-gray-200 min-h-[calc(100vh-64px)] md:sticky md:top-[64px] md:h-[calc(100vh-64px)] md:overflow-y-auto z-20 fixed inset-0 top-[64px] md:relative md:inset-auto`}
+        >
+          <nav className="p-3 space-y-1">
+            {MENU.map((m) => (
+              <button
+                key={m.key}
+                onClick={() => {
+                  setTab(m.key);
+                  setMenuOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition ${
+                  tab === m.key
+                    ? "bg-[#004d5a] text-white"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                {m.label}
+                {m.key === "complaints" && complaints.length > 0 && (
+                  <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
+                    {complaints.length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </aside>
 
-        <main className="p-4 sm:p-6 space-y-5">
-          {notice && (
-            <div className="text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2 rounded-lg">
-              {notice}
+        {/* Main content */}
+        <main className="flex-1 min-w-0 p-4 sm:p-6 max-w-7xl mx-auto w-full">
+          <div className="mb-5 flex items-center justify-between gap-3 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#004d5a]">
+              {currentMenuItem?.label || "Dashboard"}
+            </h2>
+            {["payroll", "finance"].includes(tab) && (
+              <input
+                type="month"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className={`${inputCls} sm:w-48`}
+              />
+            )}
+          </div>
+
+          {/* OVERVIEW */}
+          {tab === "overview" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <Stat
+                  label="Total Students"
+                  value={overview.totalStudents ?? students.length ?? "—"}
+                />
+                <Stat
+                  label="Total Teachers"
+                  value={overview.totalTeachers ?? teachers.length ?? "—"}
+                />
+                <Stat
+                  label="Total Staff"
+                  value={overview.totalStaff ?? staff.length ?? "—"}
+                />
+                <Stat
+                  label="Total Batches"
+                  value={overview.totalBatches ?? batches.length ?? "—"}
+                />
+                <Stat
+                  label="Total Complaints"
+                  value={overview.totalComplaints ?? complaints.length ?? "—"}
+                  tone="text-blue-600"
+                />
+                <Stat
+                  label="Pending Complaints"
+                  value={
+                    overview.pendingComplaints ??
+                    complaints.filter((c) => c.status === "new").length
+                  }
+                  tone="text-amber-600"
+                />
+                <Stat
+                  label="Active Batches"
+                  value={
+                    overview.activeBatches ??
+                    batches.filter((b) => b.status === "Active").length
+                  }
+                  tone="text-green-600"
+                />
+                <Stat
+                  label="Payroll (This Month)"
+                  value={taka(overview.payrollTotal ?? 0)}
+                  tone="text-[#b8892b]"
+                />
+              </div>
+
+              {/* Recent complaints */}
+              <div className="bg-white rounded-xl border border-gray-200 p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-bold text-[#004d5a]">
+                    Recent Complaints
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setTab("complaints");
+                      loadComplaints();
+                    }}
+                    className="text-sm font-semibold text-[#004d5a] hover:underline"
+                  >
+                    View all →
+                  </button>
+                </div>
+                {complaints.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-4 text-center">
+                    No complaints yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {complaints.slice(0, 5).map((c) => (
+                      <li key={c._id} className="py-2.5 flex items-start gap-3">
+                        <ComplaintStatusBadge status={c.status} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-gray-800 line-clamp-1">
+                            {c.message}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {c.anonymous ? "Anonymous" : c.name || "—"} ·{" "}
+                            {fmtDate(c.submittedAt)}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => openComplaint(c)}
+                          className="text-xs font-semibold text-[#004d5a] hover:underline"
+                        >
+                          View
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           )}
-          {error && (
-            <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
-              {error}
-            </div>
-          )}
-          {loading && <p className="text-gray-500 text-sm">Loading...</p>}
 
-          {/* ===== OVERVIEW ===== */}
-          {tab === "overview" && !loading && (
-            <>
-              <div className="flex items-center gap-3 flex-wrap">
-                <label className="text-sm text-gray-600">Month</label>
-                <input
-                  type="month"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                  className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                />
-                <span className="text-xs text-gray-400">
-                  {monthLabel(month)}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-                <Stat label="Active Staff" value={activeStaff.length} />
-                <Stat label="Students" value={students.length} />
-                <Stat label="Teachers" value={teachers.length} />
-                <Stat label="Appointments" value={appointments.length} />
-                <Stat label="Monthly Payroll" value={taka(monthTotal)} />
-                <Stat
-                  label="Paid"
-                  value={taka(monthPaid)}
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="Outstanding"
-                  value={taka(monthTotal - monthPaid)}
-                  tone="text-amber-700"
-                />
-                <Stat
-                  label="Student Income"
-                  value={taka(finance?.income?.total)}
-                  tone="text-green-700"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <button
-                  onClick={() => go("students")}
-                  className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
-                >
-                  <div className="text-2xl mb-2">🎓</div>
-                  <p className="font-semibold text-[#004d5a]">Students</p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {students.length} enrolled
-                  </p>
-                </button>
-                <button
-                  onClick={() => go("appointments")}
-                  className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
-                >
-                  <div className="text-2xl mb-2">📅</div>
-                  <p className="font-semibold text-[#004d5a]">Appointments</p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {appointments.filter((a) => !a.isRead).length} unread
-                  </p>
-                </button>
-                <button
-                  onClick={() => go("attendance")}
-                  className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
-                >
-                  <div className="text-2xl mb-2">✅</div>
-                  <p className="font-semibold text-[#004d5a]">Attendance</p>
-                  <p className="text-sm text-gray-500 mt-1">Today's marks</p>
-                </button>
-                <button
-                  onClick={() => go("finance")}
-                  className="bg-white border border-gray-200 rounded-xl p-4 text-left hover:border-[#006b7a]"
-                >
-                  <div className="text-2xl mb-2">📊</div>
-                  <p className="font-semibold text-[#004d5a]">Finance</p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Income vs Expense
-                  </p>
-                </button>
-              </div>
-            </>
+          {/* PROFILE */}
+          {tab === "manager" && (
+            <ProfileSection
+              role="manager"
+              title="Manager"
+              person={managerProfile}
+              onSave={saveProfile}
+              onDelete={deleteProfile}
+              saving={saving}
+            />
           )}
 
-          {/* ===== STUDENTS ===== */}
+          {/* STUDENTS */}
           {tab === "students" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Total Students" value={filteredStudents.length} />
-                <Stat
-                  label="Active"
-                  value={
-                    filteredStudents.filter((s) => s.status === "Active").length
-                  }
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="With Due"
-                  value={
-                    filteredStudents.filter((s) => Number(s.dueAmount || 0) > 0)
-                      .length
-                  }
-                  tone="text-amber-700"
-                />
-                <Stat
-                  label="Total Due"
-                  value={taka(
-                    filteredStudents.reduce(
-                      (a, s) => a + Number(s.dueAmount || 0),
-                      0,
-                    ),
-                  )}
-                  tone="text-red-700"
-                />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div className="flex flex-wrap gap-3 flex-1">
-                  <div className="flex-1 max-w-xs">
-                    <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      Filter by Department
-                    </label>
-                    <select
-                      value={studentDept}
-                      onChange={(e) => {
-                        setStudentDept(e.target.value);
-                        setStudentBatchId("All");
-                      }}
-                      className={inputCls}
-                    >
-                      <option value="All">All Departments</option>
-                      {DEPARTMENTS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {studentDept !== "All" && (
-                    <div className="flex-1 max-w-xs">
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">
-                        Filter by Batch
-                      </label>
-                      <select
-                        value={studentBatchId}
-                        onChange={(e) => setStudentBatchId(e.target.value)}
-                        className={inputCls}
-                      >
-                        <option value="All">All Batches</option>
-                        {deptBatches.map((b) => (
-                          <option key={b._id} value={b._id}>
-                            {b.name} ({b.students || 0} students)
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
                 <button
-                  onClick={() => setStudentModal({ data: null })}
+                  onClick={() => setModal({ type: "student", data: null })}
                   className={btnPrimary}
                 >
                   + Add Student
                 </button>
+                <button onClick={loadStudents} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{students.length}</b>
+                </span>
               </div>
-
-              {/* Batch Summary Cards */}
-              {studentDept !== "All" && studentBatchId === "All" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-4">
-                  <h3 className="font-bold text-[#004d5a] mb-3 flex items-center gap-2">
-                    <span>📁</span> Available Batches in {studentDept}
-                  </h3>
-                  {deptBatches.length === 0 ? (
-                    <p className="text-sm text-gray-500">
-                      No batches found in this department.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {deptBatches.map((b) => (
-                        <button
-                          key={b._id}
-                          onClick={() => setStudentBatchId(b._id)}
-                          className="text-left border border-gray-200 rounded-lg p-3 hover:border-[#006b7a] hover:bg-gray-50 transition"
-                        >
-                          <div className="flex justify-between items-start">
-                            <p className="font-semibold text-[#004d5a] truncate">
-                              {b.name}
-                            </p>
-                            <span className="bg-[#004d5a]/10 text-[#004d5a] text-xs font-bold px-2 py-0.5 rounded-full shrink-0">
-                              {b.students || 0} Students
-                            </span>
-                          </div>
-                          <p className="text-xs text-gray-500 mt-1 truncate">
-                            {b.course}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-1 truncate">
-                            📅 {b.schedule || "No schedule"}
-                          </p>
-                        </button>
+              {loading && students.length === 0 ? (
+                <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
+                  Loading students…
+                </div>
+              ) : students.length === 0 ? (
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">No students yet</p>
+                </div>
+              ) : (
+                <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 text-gray-600 text-xs uppercase">
+                      <tr>
+                        <th className="text-left px-4 py-2">Name</th>
+                        <th className="text-left px-4 py-2">ID</th>
+                        <th className="text-left px-4 py-2">Course</th>
+                        <th className="text-left px-4 py-2">Dept</th>
+                        <th className="text-left px-4 py-2">Phone</th>
+                        <th className="text-left px-4 py-2">Due</th>
+                        <th className="text-left px-4 py-2">Status</th>
+                        <th className="text-right px-4 py-2">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {students.map((s) => (
+                        <tr key={s._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium">{s.name}</td>
+                          <td className="px-4 py-2 font-mono text-xs">
+                            {s.studentId || "—"}
+                          </td>
+                          <td className="px-4 py-2">{s.course || "—"}</td>
+                          <td className="px-4 py-2">{s.department || "—"}</td>
+                          <td className="px-4 py-2">{s.phone || "—"}</td>
+                          <td className="px-4 py-2 text-red-700">
+                            {taka(s.dueAmount || 0)}
+                          </td>
+                          <td className="px-4 py-2">
+                            <Badge status={s.status} />
+                          </td>
+                          <td className="px-4 py-2 text-right whitespace-nowrap">
+                            <button
+                              onClick={() =>
+                                setModal({ type: "student", data: s })
+                              }
+                              className="text-xs font-semibold text-[#004d5a] hover:underline mr-3"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deleteStudent(s)}
+                              className="text-xs font-semibold text-red-600 hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
                       ))}
-                    </div>
-                  )}
+                    </tbody>
+                  </table>
                 </div>
               )}
-
-              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600 text-left">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">Student</th>
-                      <th className="px-4 py-3 font-semibold">Course</th>
-                      <th className="px-4 py-3 font-semibold">Department</th>
-                      <th className="px-4 py-3 font-semibold">Batch</th>
-                      <th className="px-4 py-3 font-semibold text-right">
-                        Fee
-                      </th>
-                      <th className="px-4 py-3 font-semibold text-right">
-                        Paid
-                      </th>
-                      <th className="px-4 py-3 font-semibold text-right">
-                        Due
-                      </th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {filteredStudents.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan="9"
-                          className="px-4 py-10 text-center text-gray-500"
-                        >
-                          No students found for the selected filters.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredStudents.map((s) => {
-                        const batchObj = batches.find(
-                          (b) => String(b._id) === String(s.batchId),
-                        );
-                        return (
-                          <tr
-                            key={s._id || s.studentId}
-                            className="hover:bg-gray-50"
-                          >
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-gray-900">
-                                {s.name}
-                              </p>
-                              <p className="text-xs text-gray-500">
-                                ID: {s.studentId} • {s.phone}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">
-                              {s.course}
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">
-                              {s.department || "—"}
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">
-                              {batchObj ? batchObj.name : s.batchId || "—"}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              {taka(s.courseFee)}
-                            </td>
-                            <td className="px-4 py-3 text-right text-green-700">
-                              {taka(s.paidAmount)}
-                            </td>
-                            <td className="px-4 py-3 text-right text-red-700 font-semibold">
-                              {taka(s.dueAmount)}
-                            </td>
-                            <td className="px-4 py-3">
-                              <Badge status={s.status || "Active"} />
-                            </td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap">
-                              <button
-                                onClick={() => setStudentModal({ data: s })}
-                                className="text-[#004d5a] font-semibold hover:underline mr-3"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => deleteStudent(s)}
-                                className="text-red-600 font-semibold hover:underline"
-                              >
-                                Delete
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
             </div>
           )}
 
-          {/* ===== TEACHERS ===== */}
+          {/* TEACHERS */}
           {tab === "teachers" && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div className="flex-1 max-w-xs">
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Filter by Department
-                  </label>
-                  <select
-                    value={teacherDept}
-                    onChange={(e) => setTeacherDept(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All Departments</option>
-                    {DEPARTMENTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
                 <button
-                  onClick={() => setTeacherModal({ data: null })}
+                  onClick={() => setModal({ type: "teacher", data: null })}
                   className={btnPrimary}
                 >
                   + Add Teacher
                 </button>
-              </div>
-              <p className="text-sm text-gray-600">
-                {filteredTeachers.length} teacher(s)
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredTeachers.length === 0 ? (
-                  <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                    No teachers in this department.
-                  </div>
-                ) : (
-                  filteredTeachers.map((t) => (
-                    <div
-                      key={t._id || t.id}
-                      className="bg-white border border-gray-200 rounded-xl p-4 flex gap-3"
-                    >
-                      <Avatar
-                        name={t.name}
-                        photo={t.photo || t.profileImage}
-                        size="w-12 h-12"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-gray-900 truncate">
-                          {t.name}
-                        </p>
-                        <p className="text-xs text-gray-500 truncate">
-                          {t.designation || "Teacher"}
-                        </p>
-                        <p className="text-xs text-gray-500 truncate">
-                          {t.email}
-                        </p>
-                        <p className="text-xs text-[#006b7a] mt-1">
-                          {t.department || "—"}
-                        </p>
-                        <div className="mt-2 flex gap-3">
-                          <button
-                            onClick={() => setTeacherModal({ data: t })}
-                            className="text-[#004d5a] text-xs font-semibold hover:underline"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => deleteTeacher(t)}
-                            className="text-red-600 text-xs font-semibold hover:underline"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ===== BATCHES ===== */}
-          {tab === "batches" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                <Stat label="Total Batches" value={batches.length} />
-                <Stat
-                  label="Active"
-                  value={batches.filter((b) => b.status === "Active").length}
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="Upcoming"
-                  value={batches.filter((b) => b.status === "Upcoming").length}
-                  tone="text-amber-700"
-                />
-                <Stat
-                  label="Total Students"
-                  value={batches.reduce(
-                    (sum, b) => sum + (Number(b.students) || 0),
-                    0,
-                  )}
-                  tone="text-blue-700"
-                />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div>
-                  <h3 className="font-bold text-[#004d5a]">Batch List</h3>
-                  <p className="text-sm text-gray-500">
-                    Create and manage all batches
-                  </p>
-                </div>
-                <button
-                  onClick={() => setBatchModal({ data: null })}
-                  className={btnPrimary}
-                >
-                  + Create Batch
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {batches.length === 0 ? (
-                  <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                    No batches created yet.
-                  </div>
-                ) : (
-                  batches.map((b) => (
-                    <div
-                      key={b._id || b.id}
-                      className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition"
-                    >
-                      <div
-                        className={`h-1 ${b.status === "Active" ? "bg-green-500" : b.status === "Upcoming" ? "bg-yellow-500" : b.status === "Completed" ? "bg-blue-500" : "bg-red-500"}`}
-                      />
-                      <div className="p-4">
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h3 className="font-semibold text-gray-900 text-sm">
-                              {b.name}
-                            </h3>
-                            <p className="text-xs text-gray-500">{b.course}</p>
-                            {b.department && (
-                              <p className="text-[10px] text-teal-600 font-semibold mt-0.5">
-                                🏛️ {b.department}
-                              </p>
-                            )}
-                          </div>
-                          <Badge status={b.status} />
-                        </div>
-                        <div className="mt-3 space-y-1 text-xs text-gray-600">
-                          <p>👥 {b.students || 0} Students</p>
-                          <p>⏱ {b.schedule || "No schedule"}</p>
-                          <p>👤 {b.teacher || "Not Assigned"}</p>
-                        </div>
-                        <div className="mt-4 flex gap-2 pt-3 border-t border-gray-100">
-                          <button
-                            onClick={() => setBatchModal({ data: b })}
-                            className="flex-1 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold py-2 rounded-lg"
-                          >
-                            Edit Batch
-                          </button>
-                          <button
-                            onClick={() => deleteBatch(b)}
-                            className="px-3 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ===== APPOINTMENTS ===== */}
-          {tab === "appointments" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Total" value={appointments.length} />
-                <Stat
-                  label="Pending"
-                  value={
-                    appointments.filter((a) => a.status === "Pending").length
-                  }
-                  tone="text-amber-700"
-                />
-                <Stat
-                  label="Scheduled"
-                  value={
-                    appointments.filter((a) => a.status === "Scheduled").length
-                  }
-                  tone="text-blue-700"
-                />
-                <Stat
-                  label="Unread"
-                  value={appointments.filter((a) => !a.isRead).length}
-                  tone="text-red-700"
-                />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div className="flex-1 max-w-xs">
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Filter by Status
-                  </label>
-                  <select
-                    value={appointmentStatus}
-                    onChange={(e) => setAppointmentStatus(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All Statuses</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Contacted">Contacted</option>
-                    <option value="Scheduled">Scheduled</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Cancelled">Cancelled</option>
-                  </select>
-                </div>
-                <button onClick={() => loadAll(month)} className={btnOutline}>
+                <button onClick={loadTeachers} className={btnOutline}>
                   🔄 Refresh
                 </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{teachers.length}</b>
+                </span>
               </div>
-
-              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600 text-left">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">Name</th>
-                      <th className="px-4 py-3 font-semibold">Contact</th>
-                      <th className="px-4 py-3 font-semibold">Service</th>
-                      <th className="px-4 py-3 font-semibold">Subject</th>
-                      <th className="px-4 py-3 font-semibold">Received</th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {filteredAppointments.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan="7"
-                          className="px-4 py-10 text-center text-gray-500"
-                        >
-                          No appointments yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredAppointments.map((a) => (
-                        <tr
-                          key={a._id}
-                          className={
-                            a.isRead
-                              ? "hover:bg-gray-50"
-                              : "bg-amber-50/40 hover:bg-amber-50"
-                          }
-                        >
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              {!a.isRead && (
-                                <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
-                              )}
-                              <span className="font-semibold text-gray-900">
-                                {a.fullName || a.firstName}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            <p>{a.phone}</p>
-                            <p className="text-xs text-gray-500">{a.email}</p>
-                          </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {a.service || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {a.subject || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-xs text-gray-500">
-                            {fmtDate(a.createdAt)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <select
-                              value={a.status}
-                              onChange={(e) =>
-                                updateAppointmentStatus(a, e.target.value)
-                              }
-                              className="text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
-                            >
-                              <option value="Pending">Pending</option>
-                              <option value="Contacted">Contacted</option>
-                              <option value="Scheduled">Scheduled</option>
-                              <option value="Completed">Completed</option>
-                              <option value="Cancelled">Cancelled</option>
-                            </select>
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              onClick={() => {
-                                markAppointmentRead(a);
-                                setAppointmentModal({ data: a });
-                              }}
-                              className="text-[#004d5a] font-semibold hover:underline mr-3"
-                            >
-                              View
-                            </button>
-                            <button
-                              onClick={() => deleteAppointment(a)}
-                              className="text-red-600 font-semibold hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ===== ATTENDANCE ===== */}
-          {tab === "attendance" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat
-                  label="Present"
-                  value={
-                    attendanceRecords.filter(
-                      (r) =>
-                        r.status === "Present" && r.date === attendanceDate,
-                    ).length
-                  }
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="Absent"
-                  value={
-                    attendanceRecords.filter(
-                      (r) => r.status === "Absent" && r.date === attendanceDate,
-                    ).length
-                  }
-                  tone="text-red-700"
-                />
-                <Stat
-                  label="Late"
-                  value={
-                    attendanceRecords.filter(
-                      (r) => r.status === "Late" && r.date === attendanceDate,
-                    ).length
-                  }
-                  tone="text-amber-700"
-                />
-                <Stat
-                  label="On Leave"
-                  value={
-                    attendanceRecords.filter(
-                      (r) => r.status === "Leave" && r.date === attendanceDate,
-                    ).length
-                  }
-                  tone="text-blue-700"
-                />
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Date
-                  </label>
-                  <input
-                    type="date"
-                    value={attendanceDate}
-                    onChange={async (e) => {
-                      const newDate = e.target.value;
-                      setAttendanceDate(newDate);
-                      try {
-                        const { items } = await api(
-                          `/attendance/records?date=${newDate}`,
-                        );
-                        setAttendanceRecords(items || []);
-                      } catch (err) {
-                        handleErr(err);
-                      }
-                    }}
-                    className={inputCls}
-                  />
+              {loading && teachers.length === 0 ? (
+                <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
+                  Loading teachers…
                 </div>
-                <button onClick={bulkMarkPresent} className={btnOutline}>
-                  ✅ Mark All Present
-                </button>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600 text-left">
-                    <tr>
-                      <th className="px-4 py-3">Staff</th>
-                      <th className="px-4 py-3">Type</th>
-                      <th className="px-4 py-3">Designation</th>
-                      <th className="px-4 py-3">Department</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Mark</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {activeStaff.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan="6"
-                          className="px-4 py-10 text-center text-gray-500"
-                        >
-                          No active staff.
-                        </td>
-                      </tr>
-                    ) : (
-                      activeStaff.map((s) => {
-                        const rec = attendanceRecords.find(
-                          (r) =>
-                            r.staffId === s._id && r.date === attendanceDate,
-                        );
-                        return (
-                          <tr key={s._id} className="hover:bg-gray-50">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <Avatar
-                                  name={s.name}
-                                  photo={s.photo}
-                                  size="w-9 h-9"
-                                />
-                                <span className="font-semibold text-gray-900">
-                                  {s.name}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold">
-                                {staffTypeLabel(s)}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">
-                              {s.designation}
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">
-                              {s.department}
-                            </td>
-                            <td className="px-4 py-3">
-                              {rec ? (
-                                <Badge
-                                  status={
-                                    rec.status === "Present"
-                                      ? "Active"
-                                      : rec.status === "Absent"
-                                        ? "Inactive"
-                                        : rec.status
-                                  }
-                                />
-                              ) : (
-                                <span className="text-xs text-gray-400">
-                                  Not marked
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap">
-                              {["Present", "Absent", "Late", "Leave"].map(
-                                (st) => (
-                                  <button
-                                    key={st}
-                                    onClick={() => markAttendance(s, st)}
-                                    className={`text-xs px-2 py-1 rounded mr-1 font-semibold ${rec?.status === st ? "bg-[#004d5a] text-white" : "bg-gray-100 hover:bg-gray-200 text-gray-700"}`}
-                                  >
-                                    {st}
-                                  </button>
-                                ),
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ===== LEAVES ===== */}
-          {tab === "leaves" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Total" value={leaves.length} />
-                <Stat
-                  label="Pending"
-                  value={leaves.filter((l) => l.status === "Pending").length}
-                  tone="text-amber-700"
-                />
-                <Stat
-                  label="Approved"
-                  value={leaves.filter((l) => l.status === "Approved").length}
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="Rejected"
-                  value={leaves.filter((l) => l.status === "Rejected").length}
-                  tone="text-red-700"
-                />
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                <div className="flex-1 max-w-xs">
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Filter by Status
-                  </label>
-                  <select
-                    value={leaveStatus}
-                    onChange={(e) => setLeaveStatus(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Rejected">Rejected</option>
-                  </select>
+              ) : teachers.length === 0 ? (
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">No teachers yet</p>
                 </div>
-                <button
-                  onClick={() => setLeaveModal({ data: null })}
-                  className={btnPrimary}
-                >
-                  + New Leave Request
-                </button>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600 text-left">
-                    <tr>
-                      <th className="px-4 py-3">Staff</th>
-                      <th className="px-4 py-3">Type</th>
-                      <th className="px-4 py-3">From → To</th>
-                      <th className="px-4 py-3 text-center">Days</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {(leaveStatus === "All"
-                      ? leaves
-                      : leaves.filter((l) => l.status === leaveStatus)
-                    ).length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan="6"
-                          className="px-4 py-10 text-center text-gray-500"
-                        >
-                          No leave requests.
-                        </td>
-                      </tr>
-                    ) : (
-                      (leaveStatus === "All"
-                        ? leaves
-                        : leaves.filter((l) => l.status === leaveStatus)
-                      ).map((l) => (
-                        <tr key={l._id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 font-semibold text-gray-900">
-                            {l.staffName}
-                          </td>
-                          <td className="px-4 py-3">{l.leaveType}</td>
-                          <td className="px-4 py-3 text-xs">
-                            {fmtDate(l.fromDate)} → {fmtDate(l.toDate)}
-                          </td>
-                          <td className="px-4 py-3 text-center">{l.days}</td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`text-xs px-2 py-0.5 rounded font-semibold ${l.status === "Approved" ? "bg-green-100 text-green-800" : l.status === "Rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}
-                            >
-                              {l.status}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            {l.status === "Pending" && (
-                              <>
-                                <button
-                                  onClick={() =>
-                                    updateLeaveStatus(l, "Approved")
-                                  }
-                                  className="text-green-600 font-semibold hover:underline mr-3"
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    updateLeaveStatus(l, "Rejected")
-                                  }
-                                  className="text-red-600 font-semibold hover:underline mr-3"
-                                >
-                                  Reject
-                                </button>
-                              </>
-                            )}
-                            <button
-                              onClick={() => deleteLeave(l)}
-                              className="text-gray-500 hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ===== PERFORMANCE ===== */}
-          {tab === "performance" && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
-                <p className="text-sm text-gray-600">
-                  {performance.length} review(s)
-                </p>
-                <button
-                  onClick={() => setPerformanceModal({ data: null })}
-                  className={btnPrimary}
-                >
-                  + New Review
-                </button>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600 text-left">
-                    <tr>
-                      <th className="px-4 py-3">Staff</th>
-                      <th className="px-4 py-3">Period</th>
-                      <th className="px-4 py-3 text-right">Score</th>
-                      <th className="px-4 py-3">Rating</th>
-                      <th className="px-4 py-3">Reviewed</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {performance.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan="6"
-                          className="px-4 py-10 text-center text-gray-500"
-                        >
-                          No performance reviews yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      performance.map((p) => (
-                        <tr key={p._id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 font-semibold text-gray-900">
-                            {p.staffName}
-                          </td>
-                          <td className="px-4 py-3">{p.period}</td>
-                          <td className="px-4 py-3 text-right font-bold text-[#004d5a]">
-                            {p.overall}%
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`text-xs px-2 py-0.5 rounded font-semibold ${p.rating === "Excellent" ? "bg-green-100 text-green-800" : p.rating === "Very Good" ? "bg-blue-100 text-blue-800" : p.rating === "Good" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}
-                            >
-                              {p.rating}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-gray-500">
-                            {fmtDate(p.createdAt)}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              onClick={() => setPerformanceModal({ data: p })}
-                              className="text-[#004d5a] font-semibold hover:underline mr-3"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => deletePerformance(p)}
-                              className="text-red-600 font-semibold hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ===== RECRUITMENT ===== */}
-          {tab === "recruitment" && (
-            <div className="space-y-4">
-              <div className="flex gap-2 border-b">
-                <button
-                  onClick={() => setRecruitmentTab("jobs")}
-                  className={`px-4 py-2 text-sm font-semibold border-b-2 ${recruitmentTab === "jobs" ? "border-[#004d5a] text-[#004d5a]" : "border-transparent text-gray-500"}`}
-                >
-                  Job Posts ({jobs.length})
-                </button>
-                <button
-                  onClick={() => setRecruitmentTab("applicants")}
-                  className={`px-4 py-2 text-sm font-semibold border-b-2 ${recruitmentTab === "applicants" ? "border-[#004d5a] text-[#004d5a]" : "border-transparent text-gray-500"}`}
-                >
-                  Applicants ({applicants.length})
-                </button>
-              </div>
-
-              {recruitmentTab === "jobs" && (
-                <>
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => setJobModal({ data: null })}
-                      className={btnPrimary}
-                    >
-                      + Post Job
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {jobs.length === 0 ? (
-                      <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                        No jobs posted.
-                      </div>
-                    ) : (
-                      jobs.map((j) => (
-                        <div
-                          key={j._id}
-                          className="bg-white border border-gray-200 rounded-xl p-4"
-                        >
-                          <div className="flex justify-between items-start">
-                            <h3 className="font-bold text-[#004d5a]">
-                              {j.title}
-                            </h3>
-                            <span
-                              className={`text-xs px-2 py-0.5 rounded font-semibold ${j.status === "Open" ? "bg-green-100 text-green-800" : j.status === "Closed" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}
-                            >
-                              {j.status}
-                            </span>
-                          </div>
-                          <p className="text-sm text-gray-500 mt-1">
-                            {j.department} • {j.type}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-2">
-                            📍 {j.location || "—"} | 💰 {j.salary || "—"}
-                          </p>
-                          <div className="mt-3 flex gap-2">
-                            <button
-                              onClick={() => setJobModal({ data: j })}
-                              className="text-[#004d5a] text-xs font-semibold hover:underline"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => deleteJob(j)}
-                              className="text-red-600 text-xs font-semibold hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </>
-              )}
-
-              {recruitmentTab === "applicants" && (
-                <>
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => setApplicantModal({ data: null })}
-                      className={btnPrimary}
-                    >
-                      + Add Applicant
-                    </button>
-                  </div>
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50 text-gray-600 text-left">
-                        <tr>
-                          <th className="px-4 py-3">Name</th>
-                          <th className="px-4 py-3">Applied For</th>
-                          <th className="px-4 py-3">Contact</th>
-                          <th className="px-4 py-3">Stage</th>
-                          <th className="px-4 py-3">Interview</th>
-                          <th className="px-4 py-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {applicants.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan="6"
-                              className="px-4 py-10 text-center text-gray-500"
-                            >
-                              No applicants yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          applicants.map((a) => (
-                            <tr key={a._id} className="hover:bg-gray-50">
-                              <td className="px-4 py-3 font-semibold text-gray-900">
-                                {a.name}
-                              </td>
-                              <td className="px-4 py-3 text-gray-600">
-                                {a.jobTitle}
-                              </td>
-                              <td className="px-4 py-3 text-xs">
-                                <p>{a.email}</p>
-                                <p className="text-gray-500">{a.phone}</p>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">
-                                  {a.stage}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-xs text-gray-500">
-                                {a.interviewDate
-                                  ? fmtDate(a.interviewDate)
-                                  : "—"}
-                              </td>
-                              <td className="px-4 py-3 text-right whitespace-nowrap">
-                                <button
-                                  onClick={() => setApplicantModal({ data: a })}
-                                  className="text-[#004d5a] font-semibold hover:underline mr-3"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  onClick={() => deleteApplicant(a)}
-                                  className="text-red-600 font-semibold hover:underline"
-                                >
-                                  Delete
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* ===== TRAINING ===== */}
-          {tab === "training" && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
-                <p className="text-sm text-gray-600">
-                  {trainings.length} training(s)
-                </p>
-                <button
-                  onClick={() => setTrainingModal({ data: null })}
-                  className={btnPrimary}
-                >
-                  + New Training
-                </button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {trainings.length === 0 ? (
-                  <div className="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                    No trainings yet.
-                  </div>
-                ) : (
-                  trainings.map((t) => (
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {teachers.map((t) => (
                     <div
                       key={t._id}
-                      className="bg-white border border-gray-200 rounded-xl p-4"
+                      className="bg-white rounded-xl border border-gray-200 p-4"
                     >
-                      <div className="flex justify-between items-start">
-                        <h3 className="font-bold text-[#004d5a]">{t.title}</h3>
-                        <span
-                          className={`text-xs px-2 py-0.5 rounded font-semibold ${t.status === "Scheduled" ? "bg-blue-100 text-blue-800" : t.status === "Completed" ? "bg-green-100 text-green-800" : t.status === "Ongoing" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}
-                        >
-                          {t.status}
-                        </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-gray-900">{t.name}</p>
+                          <p className="text-xs text-gray-500">
+                            {t.designation} · {t.department}
+                          </p>
+                        </div>
+                        <Badge status={t.status} />
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
-                        👤 {t.trainer || "—"} | 📅{" "}
-                        {t.date ? fmtDate(t.date) : "—"}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        ⏱️ {t.duration || "—"} | 📍 {t.location || "—"}
-                      </p>
-                      <p className="text-xs text-[#006b7a] mt-2">
-                        👥 {t.participants?.length || 0} participant(s)
-                      </p>
-                      <div className="mt-3 flex gap-2">
+                      <dl className="mt-3 text-xs space-y-1 text-gray-600">
+                        {t.email && <div>✉ {t.email}</div>}
+                        {t.phone && <div>📞 {t.phone}</div>}
+                        <div>💰 {taka(t.baseSalary || 0)}/mo</div>
+                      </dl>
+                      <div className="mt-3 pt-3 border-t border-gray-100 flex gap-3">
                         <button
-                          onClick={() => setTrainingModal({ data: t })}
-                          className="text-[#004d5a] text-xs font-semibold hover:underline"
+                          onClick={() => setModal({ type: "teacher", data: t })}
+                          className="text-xs font-semibold text-[#004d5a] hover:underline"
                         >
                           Edit
                         </button>
                         <button
-                          onClick={() => deleteTraining(t)}
-                          className="text-red-600 text-xs font-semibold hover:underline"
+                          onClick={() => deleteTeacher(t)}
+                          className="text-xs font-semibold text-red-600 hover:underline ml-auto"
                         >
                           Delete
                         </button>
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* ===== DOCUMENTS ===== */}
-          {tab === "documents" && (
+          {/* BATCHES */}
+          {tab === "batches" && (
             <div className="space-y-4">
-              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
-                <p className="text-sm text-gray-600">
-                  {documents.length} document(s)
-                </p>
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
                 <button
-                  onClick={() => setDocumentModal({ data: null })}
+                  onClick={() => setModal({ type: "batch", data: null })}
                   className={btnPrimary}
                 >
-                  + Add Document
+                  + Add Batch
                 </button>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600 text-left">
-                    <tr>
-                      <th className="px-4 py-3">Staff</th>
-                      <th className="px-4 py-3">Title</th>
-                      <th className="px-4 py-3">Type</th>
-                      <th className="px-4 py-3">Expiry</th>
-                      <th className="px-4 py-3">File</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {documents.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan="6"
-                          className="px-4 py-10 text-center text-gray-500"
-                        >
-                          No documents yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      documents.map((d) => (
-                        <tr key={d._id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 font-semibold text-gray-900">
-                            {d.staffName}
-                          </td>
-                          <td className="px-4 py-3">{d.title}</td>
-                          <td className="px-4 py-3">
-                            <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold">
-                              {d.type}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-gray-500">
-                            {d.expiryDate ? fmtDate(d.expiryDate) : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-xs">
-                            {d.fileUrl ? (
-                              <a
-                                href={d.fileUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[#006b7a] hover:underline"
-                              >
-                                View
-                              </a>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              onClick={() => deleteDocument(d)}
-                              className="text-red-600 font-semibold hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ===== ANNOUNCEMENTS ===== */}
-          {tab === "announcements" && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl p-4">
-                <p className="text-sm text-gray-600">
-                  {announcements.length} announcement(s)
-                </p>
-                <button
-                  onClick={() => setAnnouncementModal({ data: null })}
-                  className={btnPrimary}
-                >
-                  + New Announcement
+                <button onClick={loadBatches} className={btnOutline}>
+                  🔄 Refresh
                 </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{batches.length}</b>
+                </span>
               </div>
-              <div className="space-y-2">
-                {announcements.length === 0 ? (
-                  <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                    No announcements yet.
-                  </div>
-                ) : (
-                  [...announcements]
-                    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
-                    .map((a) => {
-                      const priorityColor =
-                        {
-                          Low: "bg-gray-100 text-gray-700",
-                          Normal: "bg-blue-100 text-blue-800",
-                          High: "bg-amber-100 text-amber-800",
-                          Urgent: "bg-red-100 text-red-800",
-                        }[a.priority] || "bg-gray-100";
-                      return (
-                        <div
-                          key={a._id}
-                          className={`bg-white border rounded-xl p-4 ${a.pinned ? "border-[#004d5a] shadow-md" : "border-gray-200"}`}
-                        >
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                {a.pinned && (
-                                  <span className="text-xs">📌</span>
-                                )}
-                                <h3 className="font-bold text-gray-900">
-                                  {a.title}
-                                </h3>
-                                <span
-                                  className={`text-xs px-2 py-0.5 rounded font-semibold ${priorityColor}`}
-                                >
-                                  {a.priority}
-                                </span>
-                              </div>
-                              <p className="text-sm text-gray-600 mt-2 whitespace-pre-wrap">
-                                {a.message}
-                              </p>
-                              <p className="text-xs text-gray-400 mt-2">
-                                {fmtDate(a.createdAt)} • by {a.author}
-                              </p>
-                            </div>
-                            <div className="flex gap-2 shrink-0">
-                              <button
-                                onClick={() =>
-                                  setAnnouncementModal({ data: a })
-                                }
-                                className="text-[#004d5a] text-xs font-semibold hover:underline"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => deleteAnnouncement(a)}
-                                className="text-red-600 text-xs font-semibold hover:underline"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ===== NOTIFICATIONS ===== */}
-          {tab === "notifications" && (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-600">
-                {notifications.length} notifications
-              </p>
-              {notifications.length === 0 ? (
-                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                  No notifications yet.
+              {batches.length === 0 ? (
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">No batches yet</p>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {notifications.slice(0, 100).map((n) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {batches.map((b) => (
                     <div
-                      key={n._id}
-                      className="bg-white border border-gray-200 rounded-xl p-4 flex gap-3"
+                      key={b._id}
+                      className="bg-white rounded-xl border border-gray-200 p-4"
                     >
-                      <div className="w-10 h-10 rounded-full bg-[#004d5a]/10 flex items-center justify-center text-[#004d5a] font-bold">
-                        🔔
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-gray-900">{b.name}</p>
+                          <p className="text-xs text-gray-500">
+                            {b.course} · {b.department}
+                          </p>
+                        </div>
+                        <Badge status={b.status} />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900">{n.title}</p>
-                        <p className="text-sm text-gray-600 mt-0.5">
-                          {n.message}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          {fmtDate(n.createdAt)}
-                        </p>
+                      <dl className="mt-3 text-xs space-y-1 text-gray-600">
+                        {b.schedule && <div>🕒 {b.schedule}</div>}
+                        {b.teacher && <div>👤 {b.teacher}</div>}
+                        <div>👥 {b.students || 0} students</div>
+                      </dl>
+                      <div className="mt-3 pt-3 border-t border-gray-100 flex gap-3">
+                        <button
+                          onClick={() => setModal({ type: "batch", data: b })}
+                          className="text-xs font-semibold text-[#004d5a] hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteBatch(b)}
+                          className="text-xs font-semibold text-red-600 hover:underline ml-auto"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -5387,341 +4192,512 @@ const ManagerDashboard = () => {
             </div>
           )}
 
-          {/* ===== FINANCE ===== */}
-          {tab === "finance" && (
+          {/* STAFF DIRECTORY */}
+          {tab === "staff" && (
+            <StaffDirectoryTab
+              staff={staff}
+              staffMeta={staffMeta}
+              loading={loading}
+              loadAll={loadStaff}
+              staffSearch={staffSearch}
+              setStaffSearch={setStaffSearch}
+              staffDeptFilter={staffDeptFilter}
+              setStaffDeptFilter={setStaffDeptFilter}
+              staffEmpFilter={staffEmpFilter}
+              setStaffEmpFilter={setStaffEmpFilter}
+              staffStatusFilter={staffStatusFilter}
+              setStaffStatusFilter={setStaffStatusFilter}
+              setModal={setModal}
+              deleteStaff={deleteStaff}
+            />
+          )}
+
+          {/* COMPLAINTS — main feature */}
+          {tab === "complaints" && (
+            <ComplaintsTab
+              complaints={complaints}
+              loading={complaintsLoading}
+              refresh={loadComplaints}
+              onView={openComplaint}
+              onDelete={deleteComplaint}
+            />
+          )}
+
+          {/* LEAVES */}
+          {tab === "leaves" && (
             <div className="space-y-4">
-              {!finance ? (
-                <div className="text-gray-500 text-sm">
-                  Loading finance data...
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+                <button
+                  onClick={() => setModal({ type: "leave", data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Leave
+                </button>
+                <button onClick={loadLeaves} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{leaves.length}</b>
+                </span>
+              </div>
+              {leaves.length === 0 ? (
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">
+                    No leave requests
+                  </p>
                 </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <Stat
-                      label="Student Income"
-                      value={taka(finance.income?.total)}
-                      tone="text-green-700"
-                    />
-                    <Stat
-                      label="Payroll Expense"
-                      value={taka(finance.expense?.total)}
-                      tone="text-red-700"
-                    />
-                    <Stat
-                      label="Net Profit"
-                      value={taka(finance.profit)}
-                      tone={
-                        finance.profit >= 0 ? "text-green-700" : "text-red-700"
-                      }
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Stat
-                      label="Payroll Paid"
-                      value={taka(finance.payrollPaid)}
-                    />
-                    <Stat
-                      label="Student Due"
-                      value={taka(finance.studentDue)}
-                      tone="text-amber-700"
-                    />
-                  </div>
-                  {attendance && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <Stat
-                        label="Today Present"
-                        value={attendance.present}
-                        tone="text-green-700"
-                      />
-                      <Stat
-                        label="Today Absent"
-                        value={attendance.absent}
-                        tone="text-red-700"
-                      />
-                      <Stat label="Today Total" value={attendance.total} />
+                <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+                  {leaves.map((l) => (
+                    <div key={l._id} className="p-4 flex items-start gap-3">
+                      <div className="flex-1">
+                        <p className="font-semibold text-sm">
+                          {l.staffName}{" "}
+                          <span className="text-xs text-gray-500">
+                            ({l.leaveType})
+                          </span>
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          {fmtDate(l.fromDate)} → {fmtDate(l.toDate)}
+                        </p>
+                        {l.reason && (
+                          <p className="text-sm text-gray-700 mt-1">
+                            {l.reason}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex gap-3">
+                        <button
+                          onClick={() => setModal({ type: "leave", data: l })}
+                          className="text-xs font-semibold text-[#004d5a] hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteLeave(l)}
+                          className="text-xs font-semibold text-red-600 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </>
+                  ))}
+                </div>
               )}
             </div>
           )}
 
-          {/* ===== STAFF ===== */}
-          {tab === "staff" && (
+          {/* PERFORMANCE */}
+          {tab === "performance" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Total Staff" value={staff.length} />
-                <Stat
-                  label="Active"
-                  value={activeStaff.length}
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="Full-time"
-                  value={
-                    staff.filter((s) => s.employmentType === "Full-time").length
-                  }
-                  tone="text-blue-700"
-                />
-                <Stat
-                  label="Part-time"
-                  value={
-                    staff.filter((s) => s.employmentType === "Part-time").length
-                  }
-                  tone="text-amber-700"
-                />
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+                <button
+                  onClick={() => setModal({ type: "performance", data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Review
+                </button>
+                <button onClick={loadPerformance} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{performance.length}</b>
+                </span>
               </div>
+              {performance.length === 0 ? (
+                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">
+                    No performance reviews
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {performance.map((p) => (
+                    <div
+                      key={p._id}
+                      className="bg-white rounded-xl border border-gray-200 p-4"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="font-bold">{p.staffName}</p>
+                          <p className="text-xs text-gray-500">{p.period}</p>
+                        </div>
+                        <span className="text-lg font-bold text-[#004d5a]">
+                          {p.overallScore || 0}%
+                        </span>
+                      </div>
+                      {p.strengths && (
+                        <p className="mt-2 text-xs text-gray-600">
+                          <b>Strengths:</b> {p.strengths}
+                        </p>
+                      )}
+                      {p.improvements && (
+                        <p className="mt-1 text-xs text-gray-600">
+                          <b>Improvements:</b> {p.improvements}
+                        </p>
+                      )}
+                      <div className="mt-3 pt-3 border-t flex gap-3">
+                        <button
+                          onClick={() =>
+                            setModal({ type: "performance", data: p })
+                          }
+                          className="text-xs font-semibold text-[#004d5a] hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deletePerformance(p)}
+                          className="text-xs font-semibold text-red-600 hover:underline ml-auto"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
-              <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-end gap-3">
-                <div className="flex-1 min-w-[200px]">
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Search
-                  </label>
-                  <input
-                    value={staffSearch}
-                    onChange={(e) => setStaffSearch(e.target.value)}
-                    placeholder="Name, Employee ID, phone, email, bank..."
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Department
-                  </label>
-                  <select
-                    value={staffDeptFilter}
-                    onChange={(e) => setStaffDeptFilter(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All Departments</option>
-                    {staffDepartments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Employment Type
-                  </label>
-                  <select
-                    value={staffEmpFilter}
-                    onChange={(e) => setStaffEmpFilter(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All</option>
-                    {EMPLOYMENT_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Status
-                  </label>
-                  <select
-                    value={staffStatusFilter}
-                    onChange={(e) => setStaffStatusFilter(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="All">All</option>
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={() => loadAll(month)} className={btnOutline}>
-                    🔄 Refresh
-                  </button>
+          {/* RECRUITMENT */}
+          {tab === "recruitment" && (
+            <div className="space-y-6">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-bold text-[#004d5a]">Jobs</h3>
                   <button
-                    onClick={() => setModal({ type: "staff-form", data: null })}
+                    onClick={() => setModal({ type: "job", data: null })}
                     className={btnPrimary}
                   >
-                    + Add Staff
+                    + Add Job
                   </button>
                 </div>
+                {jobs.length === 0 ? (
+                  <div className="bg-white border border-dashed rounded-xl p-6 text-center text-sm text-gray-500">
+                    No jobs posted
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {jobs.map((j) => (
+                      <div
+                        key={j._id}
+                        className="bg-white rounded-xl border border-gray-200 p-4"
+                      >
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <p className="font-bold">{j.title}</p>
+                            <p className="text-xs text-gray-500">
+                              {j.department} · {j.type}
+                            </p>
+                          </div>
+                          <Badge status={j.status} />
+                        </div>
+                        <div className="mt-3 flex gap-3 text-xs">
+                          <button
+                            onClick={() => setModal({ type: "job", data: j })}
+                            className="font-semibold text-[#004d5a] hover:underline"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => deleteJob(j)}
+                            className="font-semibold text-red-600 hover:underline ml-auto"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <p className="text-sm text-gray-600">
-                Showing {filteredStaff.length} of {staff.length} staff
-              </p>
-
-              {staffMeta === null && (
-                <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
-                  ⚠️ The server is running an old backend version, so this list
-                  is not coming from MongoDB. Replace routes/manager.js on the
-                  server and restart the backend.
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-bold text-[#004d5a]">Applicants</h3>
+                  <button
+                    onClick={() => setModal({ type: "applicant", data: null })}
+                    className={btnPrimary}
+                    disabled={jobs.length === 0}
+                  >
+                    + Add Applicant
+                  </button>
                 </div>
-              )}
-              {staffMeta && (
-                <div
-                  className={`text-xs px-3 py-2 rounded-lg border ${
-                    staffMeta.source === "mongodb" && !staffMeta.error
-                      ? "text-gray-600 bg-gray-50 border-gray-200"
-                      : "text-amber-800 bg-amber-50 border-amber-200"
-                  }`}
+                {applicants.length === 0 ? (
+                  <div className="bg-white border border-dashed rounded-xl p-6 text-center text-sm text-gray-500">
+                    No applicants yet
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-xl border border-gray-200 divide-y">
+                    {applicants.map((a) => (
+                      <div key={a._id} className="p-3 flex items-center gap-3">
+                        <div className="flex-1">
+                          <p className="font-semibold text-sm">{a.name}</p>
+                          <p className="text-xs text-gray-500">
+                            {a.jobTitle} · {a.stage}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() =>
+                            setModal({ type: "applicant", data: a })
+                          }
+                          className="text-xs font-semibold text-[#004d5a] hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteApplicant(a)}
+                          className="text-xs font-semibold text-red-600 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TRAINING */}
+          {tab === "training" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+                <button
+                  onClick={() => setModal({ type: "training", data: null })}
+                  className={btnPrimary}
                 >
-                  {staffMeta.source === "mongodb" ? (
-                    <>
-                      Data source: MongoDB → database{" "}
-                      <b>{staffMeta.db || "?"}</b>, collection{" "}
-                      <b>{staffMeta.collection}</b> ({staffMeta.count} records)
-                    </>
-                  ) : (
-                    <>Data source: local JSON file (MongoDB not connected)</>
-                  )}
-                  {staffMeta.error && <> — error: {staffMeta.error}</>}
-                  {(staffMeta.otherStaffCollections || []).some(
-                    (c) => c.count > 0,
-                  ) && (
-                    <div className="mt-1 text-amber-800">
-                      Other staff collections in this database:{" "}
-                      {staffMeta.otherStaffCollections
-                        .filter((c) => c.count > 0)
-                        .map((c) => `${c.name} (${c.count})`)
-                        .join(", ")}
+                  + Add Training
+                </button>
+                <button onClick={loadTraining} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{trainings.length}</b>
+                </span>
+              </div>
+              {trainings.length === 0 ? (
+                <div className="bg-white border border-dashed rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">No trainings</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {trainings.map((t) => (
+                    <div
+                      key={t._id}
+                      className="bg-white rounded-xl border border-gray-200 p-4"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-bold">{t.title}</p>
+                          <p className="text-xs text-gray-500">
+                            {t.trainer || "—"} · {fmtDate(t.date)}
+                          </p>
+                        </div>
+                        <Badge status={t.status} />
+                      </div>
+                      <div className="mt-3 flex gap-3 text-xs">
+                        <button
+                          onClick={() =>
+                            setModal({ type: "training", data: t })
+                          }
+                          className="font-semibold text-[#004d5a] hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteTraining(t)}
+                          className="font-semibold text-red-600 hover:underline ml-auto"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                  )}
+                  ))}
                 </div>
               )}
+            </div>
+          )}
 
-              {filteredStaff.length === 0 ? (
-                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                  {staff.length === 0
-                    ? "No staff yet."
-                    : "No staff match the selected filters."}
+          {/* DOCUMENTS */}
+          {tab === "documents" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+                <button
+                  onClick={() => setModal({ type: "document", data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Document
+                </button>
+                <button onClick={loadDocuments} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  Total: <b>{documents.length}</b>
+                </span>
+              </div>
+              {documents.length === 0 ? (
+                <div className="bg-white border border-dashed rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">No documents</p>
+                </div>
+              ) : (
+                <div className="bg-white rounded-xl border border-gray-200 divide-y">
+                  {documents.map((d) => (
+                    <div key={d._id} className="p-3 flex items-center gap-3">
+                      <div className="flex-1">
+                        <p className="font-semibold text-sm">{d.title}</p>
+                        <p className="text-xs text-gray-500">
+                          {d.staffName} · {d.type}
+                        </p>
+                      </div>
+                      {d.fileUrl && (
+                        <a
+                          href={d.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-[#004d5a] hover:underline"
+                        >
+                          Open
+                        </a>
+                      )}
+                      <button
+                        onClick={() => deleteDocument(d)}
+                        className="text-xs font-semibold text-red-600 hover:underline"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ANNOUNCEMENTS */}
+          {tab === "announcements" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+                <button
+                  onClick={() => setModal({ type: "announcement", data: null })}
+                  className={btnPrimary}
+                >
+                  + Add Announcement
+                </button>
+                <button onClick={loadAnnouncements} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+              </div>
+              {announcements.length === 0 ? (
+                <div className="bg-white border border-dashed rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">
+                    No announcements
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {announcements.map((a) => (
+                    <div
+                      key={a._id}
+                      className="bg-white rounded-xl border border-gray-200 p-4"
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <p className="font-bold">
+                            {a.pinned && "📌 "}
+                            {a.title}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {a.priority} · {fmtDate(a.createdAt)}
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() =>
+                              setModal({ type: "announcement", data: a })
+                            }
+                            className="text-xs font-semibold text-[#004d5a] hover:underline"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => deleteAnnouncement(a)}
+                            className="text-xs font-semibold text-red-600 hover:underline"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">
+                        {a.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* PAYROLL */}
+          {tab === "payroll" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+                <button
+                  onClick={() => setModal({ type: "payroll", data: null })}
+                  className={btnPrimary}
+                  disabled={staff.length === 0}
+                >
+                  + New Salary Slip
+                </button>
+                <button onClick={loadPayroll} className={btnOutline}>
+                  🔄 Refresh
+                </button>
+                <span className="text-sm text-gray-500 ml-auto">
+                  {monthLabel(month)} · Total: <b>{payroll.length}</b>
+                </span>
+              </div>
+              {payroll.length === 0 ? (
+                <div className="bg-white border border-dashed rounded-xl p-10 text-center">
+                  <p className="text-gray-700 font-semibold">
+                    No salary slips for {monthLabel(month)}
+                  </p>
                 </div>
               ) : (
                 <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-gray-600 text-left whitespace-nowrap">
+                    <thead className="bg-gray-50 text-xs uppercase text-gray-600">
                       <tr>
-                        <th className="px-4 py-3 font-semibold">Employee ID</th>
-                        <th className="px-4 py-3 font-semibold">Staff</th>
-                        <th className="px-4 py-3 font-semibold">Designation</th>
-                        <th className="px-4 py-3 font-semibold">Type</th>
-                        <th className="px-4 py-3 font-semibold">Department</th>
-                        <th className="px-4 py-3 font-semibold">
-                          Phone Number
-                        </th>
-                        <th className="px-4 py-3 font-semibold">Email</th>
-                        <th className="px-4 py-3 font-semibold">Join Date</th>
-                        <th className="px-4 py-3 font-semibold">
-                          Employment Type
-                        </th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                        <th className="px-4 py-3 font-semibold">Remarks</th>
-                        <th className="px-4 py-3 font-semibold">
-                          Bank Account
-                        </th>
-                        <th className="px-4 py-3 font-semibold text-right">
-                          Salary
-                        </th>
-                        <th className="px-4 py-3 text-right">Actions</th>
+                        <th className="text-left px-4 py-2">Employee</th>
+                        <th className="text-left px-4 py-2">Month</th>
+                        <th className="text-right px-4 py-2">Gross</th>
+                        <th className="text-right px-4 py-2">Net</th>
+                        <th className="text-left px-4 py-2">Status</th>
+                        <th className="text-right px-4 py-2">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {filteredStaff.map((s) => (
-                        <tr key={s._id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">
-                            {s.employeeId || "—"}
+                      {payroll.map((p) => (
+                        <tr key={p._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium">
+                            {p.staffName}
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3">
-                              <Avatar
-                                name={s.name}
-                                photo={s.photo}
-                                size="w-9 h-9"
-                              />
-                              <p className="font-semibold text-gray-900 whitespace-nowrap">
-                                {s.name}
-                              </p>
-                            </div>
+                          <td className="px-4 py-2">{monthLabel(p.month)}</td>
+                          <td className="px-4 py-2 text-right">
+                            {taka(payrollCalc(p).gross)}
                           </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.designation || "—"}
+                          <td className="px-4 py-2 text-right font-semibold">
+                            {taka(payrollCalc(p).net)}
                           </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {staffTypeLabel(s)}
+                          <td className="px-4 py-2">
+                            <Badge status={p.status} />
                           </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.department || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.phone || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {s.email || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.joinDate ? fmtDate(s.joinDate) : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.employmentType || "—"}
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge status={s.status} />
-                          </td>
-                          <td
-                            className="px-4 py-3 text-gray-600 max-w-[200px] truncate"
-                            title={s.remarks || ""}
-                          >
-                            {s.remarks || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            {s.bank?.accountNumber ||
-                            s.bank?.accountName ||
-                            s.bank?.bankName ? (
-                              <>
-                                <p className="font-medium text-gray-800">
-                                  {s.bank.accountNumber ||
-                                    s.bank.accountName ||
-                                    s.bank.bankName}
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                  {[
-                                    s.bank.accountNumber && s.bank.accountName,
-                                    s.bank.accountNumber || s.bank.accountName
-                                      ? s.bank.bankName
-                                      : "",
-                                    s.bank.branch,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(", ")}
-                                </p>
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-right font-semibold text-[#004d5a] whitespace-nowrap">
-                            {taka(salaryGross(s.salary))}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <td className="px-4 py-2 text-right">
                             <button
                               onClick={() =>
-                                setModal({ type: "staff-view", data: s })
+                                setModal({ type: "payroll", data: p })
                               }
-                              className="text-gray-600 font-semibold hover:underline mr-3"
+                              className="text-xs font-semibold text-[#004d5a] hover:underline"
                             >
                               View
-                            </button>
-                            <button
-                              onClick={() =>
-                                setModal({ type: "staff-form", data: s })
-                              }
-                              className="text-[#004d5a] font-semibold hover:underline mr-3"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => deleteStaff(s)}
-                              className="text-red-600 font-semibold hover:underline"
-                            >
-                              Delete
                             </button>
                           </td>
                         </tr>
@@ -5733,241 +4709,7 @@ const ManagerDashboard = () => {
             </div>
           )}
 
-          {/* ===== PAYROLL ===== */}
-          {tab === "payroll" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap gap-3 items-end">
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">
-                    Month
-                  </label>
-                  <input
-                    type="month"
-                    value={month}
-                    onChange={(e) => setMonth(e.target.value)}
-                    className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-                <button
-                  onClick={generatePayroll}
-                  disabled={saving}
-                  className={btnPrimary}
-                >
-                  {saving ? "Generating..." : "⚡ Generate Payroll"}
-                </button>
-                {monthPay.some((p) => p.status !== "paid") && (
-                  <button
-                    onClick={() =>
-                      bulkPay(monthPay.filter((p) => p.status !== "paid"))
-                    }
-                    disabled={saving}
-                    className={btnOutline}
-                  >
-                    💵 Pay All Due
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Stat label="Total" value={taka(monthTotal)} />
-                <Stat
-                  label="Paid"
-                  value={taka(monthPaid)}
-                  tone="text-green-700"
-                />
-                <Stat
-                  label="Due"
-                  value={taka(monthTotal - monthPaid)}
-                  tone="text-amber-700"
-                />
-              </div>
-
-              {activeStaff.length === 0 ? (
-                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                  No active staff.
-                </div>
-              ) : (
-                <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-gray-600 text-left">
-                      <tr>
-                        <th className="px-4 py-3 font-semibold">Staff</th>
-                        <th className="px-4 py-3 font-semibold text-right">
-                          Gross
-                        </th>
-                        <th className="px-4 py-3 font-semibold text-right">
-                          Bonus
-                        </th>
-                        <th className="px-4 py-3 font-semibold text-right">
-                          Deductions
-                        </th>
-                        <th className="px-4 py-3 font-semibold text-right">
-                          Net
-                        </th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                        <th className="px-4 py-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {activeStaff.map((s) => {
-                        const p = payroll[s._id];
-                        const c = p ? payrollCalc(p) : null;
-                        return (
-                          <tr key={s._id}>
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-gray-900">
-                                {s.name}
-                              </p>
-                              <p className="text-xs text-gray-500">
-                                {s.designation}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              {p ? taka(c.gross) : "—"}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              {p ? taka(p.bonus) : "—"}
-                            </td>
-                            <td className="px-4 py-3 text-right text-red-600">
-                              {p ? `-${taka(c.totalDeductions)}` : "—"}
-                            </td>
-                            <td className="px-4 py-3 text-right font-bold text-[#004d5a]">
-                              {p ? taka(c.net) : "—"}
-                            </td>
-                            <td className="px-4 py-3">
-                              {p ? (
-                                <Badge status={p.status} />
-                              ) : (
-                                <span className="text-xs text-gray-400">
-                                  Not generated
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              {p ? (
-                                <button
-                                  onClick={() =>
-                                    setModal({
-                                      type: "slip",
-                                      data: { slip: p, staffProfile: s },
-                                    })
-                                  }
-                                  className="text-[#004d5a] font-semibold hover:underline"
-                                >
-                                  {p.status === "paid" ? "View" : "Edit / Pay"}
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={generatePayroll}
-                                  className="text-[#004d5a] font-semibold hover:underline"
-                                >
-                                  Generate
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ===== HISTORY ===== */}
-          {tab === "history" && (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-600">
-                {history.length} paid record(s)
-              </p>
-              {history.length === 0 ? (
-                <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center text-gray-500">
-                  No paid records yet.
-                </div>
-              ) : (
-                <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-gray-600 text-left">
-                      <tr>
-                        <th className="px-4 py-3 font-semibold">Staff</th>
-                        <th className="px-4 py-3 font-semibold">Month</th>
-                        <th className="px-4 py-3 font-semibold">Paid On</th>
-                        <th className="px-4 py-3 font-semibold text-right">
-                          Amount
-                        </th>
-                        <th className="px-4 py-3 font-semibold">Method</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {history.map((p) => {
-                        const s = staff.find((x) => x._id === p.staffId);
-                        return (
-                          <tr key={p._id}>
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-gray-900">
-                                {s?.name || "Deleted"}
-                              </p>
-                              <p className="text-xs text-gray-500">
-                                {s?.designation}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3">{monthLabel(p.month)}</td>
-                            <td className="px-4 py-3">{fmtDate(p.paidAt)}</td>
-                            <td className="px-4 py-3 text-right font-bold text-green-700">
-                              {taka(payrollCalc(p).net)}
-                            </td>
-                            <td className="px-4 py-3">
-                              {p.paymentMethod || "Cash"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ===== REPORTS ===== */}
-          {tab === "reports" && (
-            <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-gray-600 text-left">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Month</th>
-                    <th className="px-4 py-3 font-semibold text-right">
-                      Records
-                    </th>
-                    <th className="px-4 py-3 font-semibold text-right">
-                      Total
-                    </th>
-                    <th className="px-4 py-3 font-semibold text-right">Paid</th>
-                    <th className="px-4 py-3 font-semibold text-right">Due</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {reports.map((r) => (
-                    <tr key={r.month}>
-                      <td className="px-4 py-3 font-medium">
-                        {monthLabel(r.month)}
-                      </td>
-                      <td className="px-4 py-3 text-right">{r.count}</td>
-                      <td className="px-4 py-3 text-right">{taka(r.total)}</td>
-                      <td className="px-4 py-3 text-right text-green-700 font-semibold">
-                        {taka(r.paid)}
-                      </td>
-                      <td className="px-4 py-3 text-right text-amber-700">
-                        {taka(r.due)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
+          {/* SETTINGS */}
           {tab === "settings" && (
             <SettingsPanel
               settings={settings}
@@ -5975,183 +4717,350 @@ const ManagerDashboard = () => {
               saving={saving}
             />
           )}
-          {tab === "manager" && (
-            <ProfileSection
-              role="manager"
-              title="Manager"
-              person={profiles.manager}
-              onSave={saveProfile}
-              onDelete={deleteProfile}
-              saving={saving}
-            />
-          )}
-          {tab === "chairman" && (
-            <ProfileSection
-              role="chairman"
-              title="Chairman"
-              person={profiles.chairman}
-              onSave={saveProfile}
-              onDelete={deleteProfile}
-              saving={saving}
-            />
+
+          {/* Placeholder tabs */}
+          {[
+            "appointments",
+            "attendance",
+            "finance",
+            "history",
+            "reports",
+          ].includes(tab) && (
+            <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+              <p className="text-gray-700 font-semibold">
+                {currentMenuItem?.label}
+              </p>
+              <p className="text-sm text-gray-500 mt-2">
+                এই সেকশনটি এখনো তৈরি হয়নি — আপনার backend অনুযায়ী যোগ করা
+                যাবে।
+              </p>
+            </div>
           )}
         </main>
       </div>
 
-      {/* ===== MODALS ===== */}
-      <Modal
-        open={modal?.type === "staff-view"}
-        onClose={() => setModal(null)}
-        title="Staff Details"
-      >
-        {modal?.type === "staff-view" && (
-          <StaffDetails
-            s={modal.data}
-            onEdit={() => setModal({ type: "staff-form", data: modal.data })}
-            onDelete={() => {
-              setModal(null);
-              deleteStaff(modal.data);
-            }}
-            onClose={() => setModal(null)}
-          />
-        )}
-      </Modal>
+      {/* ============================================================ */}
+      {/* MODALS */}
+      {/* ============================================================ */}
 
+      {/* Staff create/edit */}
       <Modal
-        open={modal?.type === "staff-form"}
-        onClose={() => setModal(null)}
-        title={modal?.data ? "Edit Staff" : "Add Staff"}
+        open={modal.type === "staff"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data ? "Edit Staff" : "Add Staff"}
       >
         <StaffForm
-          initial={modal?.data}
+          initial={modal.data}
           onSave={saveStaff}
-          onCancel={() => setModal(null)}
+          onCancel={() => setModal({ type: null, data: null })}
           saving={saving}
         />
       </Modal>
 
+      {/* Staff view */}
       <Modal
-        open={modal?.type === "slip"}
-        onClose={() => setModal(null)}
+        open={modal.type === "view-staff"}
+        onClose={() => setModal({ type: null, data: null })}
+        title="Staff Details"
+      >
+        {modal.data && (
+          <StaffDetails
+            s={modal.data}
+            onEdit={() => setModal({ type: "staff", data: modal.data })}
+            onDelete={() => deleteStaff(modal.data)}
+            onClose={() => setModal({ type: null, data: null })}
+          />
+        )}
+      </Modal>
+
+      {/* Student create/edit */}
+      <Modal
+        open={modal.type === "student"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Student" : "Add Student"}
+      >
+        <StudentFormModal
+          initial={modal.data}
+          batches={batches}
+          onSave={saveStudent}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Teacher create/edit */}
+      <Modal
+        open={modal.type === "teacher"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Teacher" : "Add Teacher"}
+      >
+        <TeacherFormModal
+          initial={modal.data}
+          onSave={saveTeacher}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Batch create/edit */}
+      <Modal
+        open={modal.type === "batch"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Batch" : "Add Batch"}
+      >
+        <BatchFormModal
+          initial={modal.data}
+          onSave={saveBatch}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Leave create/edit */}
+      <Modal
+        open={modal.type === "leave"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Leave" : "Add Leave"}
+      >
+        <LeaveFormModal
+          initial={modal.data}
+          staff={staff}
+          onSave={saveLeave}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Performance create/edit */}
+      <Modal
+        open={modal.type === "performance"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Review" : "Add Review"}
+      >
+        <PerformanceFormModal
+          initial={modal.data}
+          staff={staff}
+          onSave={savePerformance}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Job create/edit */}
+      <Modal
+        open={modal.type === "job"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Job" : "Add Job"}
+      >
+        <JobFormModal
+          initial={modal.data}
+          onSave={saveJob}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Applicant create/edit */}
+      <Modal
+        open={modal.type === "applicant"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Applicant" : "Add Applicant"}
+      >
+        <ApplicantFormModal
+          initial={modal.data}
+          jobs={jobs}
+          onSave={saveApplicant}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Training create/edit */}
+      <Modal
+        open={modal.type === "training"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Training" : "Add Training"}
+      >
+        <TrainingFormModal
+          initial={modal.data}
+          staff={staff}
+          onSave={saveTraining}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Document create/edit */}
+      <Modal
+        open={modal.type === "document"}
+        onClose={() => setModal({ type: null, data: null })}
+        title="Add Document"
+      >
+        <DocumentFormModal
+          staff={staff}
+          onSave={saveDocument}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Announcement create/edit */}
+      <Modal
+        open={modal.type === "announcement"}
+        onClose={() => setModal({ type: null, data: null })}
+        title={modal.data?._id ? "Edit Announcement" : "Add Announcement"}
+      >
+        <AnnouncementFormModal
+          initial={modal.data}
+          onSave={saveAnnouncement}
+          onCancel={() => setModal({ type: null, data: null })}
+          saving={saving}
+        />
+      </Modal>
+
+      {/* Payroll create/edit */}
+      <Modal
+        open={modal.type === "payroll"}
+        onClose={() => setModal({ type: null, data: null })}
         title="Salary Slip"
       >
-        {modal?.type === "slip" && (
+        {modal.data?._id ? (
           <SalarySlip
-            slip={modal.data.slip}
-            staffProfile={modal.data.staffProfile}
+            slip={modal.data}
+            staffProfile={
+              staff.find((s) => s._id === modal.data.staffId) || modal.data
+            }
             settings={settings}
-            onSave={saveSlip}
-            onClose={() => setModal(null)}
+            onSave={saveSalarySlip}
+            onClose={() => setModal({ type: null, data: null })}
+            saving={saving}
+          />
+        ) : (
+          <PayrollNewForm
+            staff={staff}
+            settings={settings}
+            month={month}
+            onSave={saveSalarySlip}
+            onCancel={() => setModal({ type: null, data: null })}
             saving={saving}
           />
         )}
       </Modal>
 
+      {/* COMPLAINT DETAIL MODAL — main feature */}
       <Modal
-        open={!!batchModal}
-        onClose={() => setBatchModal(null)}
-        title={batchModal?.data ? "Edit Batch" : "Create Batch"}
+        open={!!selectedComplaint}
+        onClose={() => setSelectedComplaint(null)}
+        title="Complaint Details"
       >
-        <BatchFormModal
-          initial={batchModal?.data}
-          onSave={saveBatch}
-          onCancel={() => setBatchModal(null)}
-          saving={saving}
-        />
-      </Modal>
-
-      <Modal
-        open={!!studentModal}
-        onClose={() => setStudentModal(null)}
-        title={studentModal?.data?._id ? "Edit Student" : "Add New Student"}
-      >
-        <StudentFormModal
-          initial={studentModal?.data}
-          onSave={saveStudent}
-          onCancel={() => setStudentModal(null)}
-          saving={saving}
-          batches={batches}
-        />
-      </Modal>
-
-      <Modal
-        open={!!teacherModal}
-        onClose={() => setTeacherModal(null)}
-        title={teacherModal?.data?._id ? "Edit Teacher" : "Add New Teacher"}
-      >
-        <TeacherFormModal
-          initial={teacherModal?.data}
-          onSave={saveTeacher}
-          onCancel={() => setTeacherModal(null)}
-          saving={saving}
-        />
-      </Modal>
-
-      <Modal
-        open={!!appointmentModal}
-        onClose={() => setAppointmentModal(null)}
-        title="Appointment Details"
-      >
-        {appointmentModal?.data && (
-          <div className="space-y-4">
-            <div className="bg-[#004d5a] text-white rounded-xl p-4">
-              <h3 className="text-lg font-bold">
-                {appointmentModal.data.fullName}
-              </h3>
-              <p className="text-sm opacity-90">
-                {appointmentModal.data.service || "General Consultation"}
+        {selectedComplaint && (
+          <div className="space-y-5">
+            <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] text-white rounded-xl p-4">
+              <p className="text-xs uppercase opacity-80">
+                {COMPLAINT_TYPE_LABEL[selectedComplaint.type] ||
+                  selectedComplaint.type}
+              </p>
+              <p className="text-lg font-bold mt-1">
+                {selectedComplaint.anonymous
+                  ? "Anonymous"
+                  : selectedComplaint.name || "—"}
+              </p>
+              <p className="text-sm opacity-90 mt-1">
+                {COMPLAINT_ROLE_LABEL[selectedComplaint.role]} ·{" "}
+                {COMPLAINT_DEPT_LABEL[selectedComplaint.department]}
               </p>
             </div>
 
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[
-                ["Phone", appointmentModal.data.phone],
-                ["Email", appointmentModal.data.email],
-                ["Service", appointmentModal.data.service || "—"],
-                ["Subject", appointmentModal.data.subject || "—"],
-                ["Status", appointmentModal.data.status],
-                ["Received", fmtDate(appointmentModal.data.createdAt)],
-              ].map(([k, v]) => (
-                <div key={k} className="border-b border-gray-100 pb-2">
-                  <dt className="text-xs text-gray-500">{k}</dt>
-                  <dd className="font-medium text-gray-900 break-words">{v}</dd>
-                </div>
-              ))}
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+              <div className="border-b border-gray-100 pb-1.5">
+                <dt className="text-xs text-gray-500">Student ID</dt>
+                <dd className="font-medium">
+                  {selectedComplaint.anonymous
+                    ? "Hidden"
+                    : selectedComplaint.studentId || "—"}
+                </dd>
+              </div>
+              <div className="border-b border-gray-100 pb-1.5">
+                <dt className="text-xs text-gray-500">Submitted</dt>
+                <dd className="font-medium">
+                  {new Date(selectedComplaint.submittedAt).toLocaleString(
+                    "en-GB",
+                  )}
+                </dd>
+              </div>
+              <div className="border-b border-gray-100 pb-1.5">
+                <dt className="text-xs text-gray-500">Rating</dt>
+                <dd className="font-medium">
+                  {selectedComplaint.rating
+                    ? `★ ${selectedComplaint.rating}/5`
+                    : "—"}
+                </dd>
+              </div>
             </dl>
 
-            {appointmentModal.data.message && (
-              <div>
-                <p className="text-xs text-gray-500 mb-1">Message</p>
-                <p className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-gray-700 whitespace-pre-wrap">
-                  {appointmentModal.data.message}
-                </p>
-              </div>
-            )}
+            <div>
+              <h4 className="text-sm font-bold text-[#004d5a] mb-1">Message</h4>
+              <p className="text-sm text-gray-800 whitespace-pre-wrap bg-gray-50 border border-gray-200 rounded-lg p-3">
+                {selectedComplaint.message}
+              </p>
+            </div>
 
-            <div className="flex flex-wrap gap-2 pt-2 border-t">
-              <a
-                href={`tel:${appointmentModal.data.phone}`}
-                className={btnOutline}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Status
+              </label>
+              <select
+                value={complaintEdit.status}
+                onChange={(e) =>
+                  setComplaintEdit((f) => ({
+                    ...f,
+                    status: e.target.value,
+                  }))
+                }
+                className={inputCls}
               >
-                📞 Call
-              </a>
-              <a
-                href={`mailto:${appointmentModal.data.email}`}
-                className={btnOutline}
-              >
-                ✉ Email
-              </a>
-              <a
-                href={`https://wa.me/${appointmentModal.data.phone.replace(/[^0-9]/g, "")}`}
-                target="_blank"
-                rel="noreferrer"
-                className={btnOutline}
-              >
-                💬 WhatsApp
-              </a>
+                <option value="new">New</option>
+                <option value="in_review">In Review</option>
+                <option value="resolved">Resolved</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Manager Notes
+              </label>
+              <textarea
+                rows={3}
+                value={complaintEdit.managerNotes}
+                onChange={(e) =>
+                  setComplaintEdit((f) => ({
+                    ...f,
+                    managerNotes: e.target.value,
+                  }))
+                }
+                className={inputCls}
+                placeholder="Internal notes about this complaint…"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-2 border-t border-gray-200">
               <button
-                onClick={() => setAppointmentModal(null)}
+                onClick={saveComplaint}
+                disabled={savingComplaint}
                 className={btnPrimary}
+              >
+                {savingComplaint ? "Saving..." : "Save Changes"}
+              </button>
+              <button
+                onClick={() => deleteComplaint(selectedComplaint)}
+                className={btnDanger}
+              >
+                Delete
+              </button>
+              <button
+                onClick={() => setSelectedComplaint(null)}
+                className={btnOutline}
               >
                 Close
               </button>
@@ -6159,107 +5068,101 @@ const ManagerDashboard = () => {
           </div>
         )}
       </Modal>
+    </div>
+  );
+};
 
-      <Modal
-        open={!!leaveModal}
-        onClose={() => setLeaveModal(null)}
-        title={leaveModal?.data ? "Edit Leave" : "New Leave Request"}
-      >
-        <LeaveFormModal
-          initial={leaveModal?.data}
-          staff={staff}
-          onSave={saveLeave}
-          onCancel={() => setLeaveModal(null)}
-          saving={saving}
-        />
-      </Modal>
+// ============================================================
+// New payroll form (choose staff → build slip)
+// ============================================================
+const PayrollNewForm = ({
+  staff,
+  settings,
+  month,
+  onSave,
+  onCancel,
+  saving,
+}) => {
+  const [staffId, setStaffId] = useState("");
+  const selected = staff.find((s) => s._id === staffId);
 
-      <Modal
-        open={!!performanceModal}
-        onClose={() => setPerformanceModal(null)}
-        title={
-          performanceModal?.data
-            ? "Edit Performance Review"
-            : "New Performance Review"
-        }
-      >
-        <PerformanceFormModal
-          initial={performanceModal?.data}
-          staff={staff}
-          onSave={savePerformance}
-          onCancel={() => setPerformanceModal(null)}
-          saving={saving}
-        />
-      </Modal>
+  const handleCreate = () => {
+    if (!selected) {
+      alert("Select a staff member first");
+      return;
+    }
+    const base = salaryGross(selected.salary || {});
+    const tax = Math.round((base * (settings.taxPercent || 0)) / 100);
+    const pf = Math.round((base * (settings.pfPercent || 0)) / 100);
+    const slip = {
+      staffId: selected._id,
+      staffName: selected.name,
+      month,
+      basic: selected.salary?.basic || 0,
+      houseRent: selected.salary?.houseRent || 0,
+      transport: selected.salary?.transport || 0,
+      medical: selected.salary?.medical || 0,
+      otherAllowance: selected.salary?.otherAllowance || 0,
+      bonus: 0,
+      overtimeHours: 0,
+      overtimeAmount: 0,
+      tax,
+      providentFund: pf,
+      loan: 0,
+      otherDeduction: 0,
+      absentDays: 0,
+      absentDeduction: 0,
+      status: "draft",
+    };
+    onSave(slip, false);
+  };
 
-      <Modal
-        open={!!jobModal}
-        onClose={() => setJobModal(null)}
-        title={jobModal?.data ? "Edit Job" : "Post New Job"}
-      >
-        <JobFormModal
-          initial={jobModal?.data}
-          onSave={saveJob}
-          onCancel={() => setJobModal(null)}
-          saving={saving}
-        />
-      </Modal>
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Select Staff *
+        </label>
+        <select
+          value={staffId}
+          onChange={(e) => setStaffId(e.target.value)}
+          className={inputCls}
+        >
+          <option value="">— Select —</option>
+          {staff
+            .filter((s) => s.status === "Active")
+            .map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name} ({s.designation})
+              </option>
+            ))}
+        </select>
+      </div>
 
-      <Modal
-        open={!!applicantModal}
-        onClose={() => setApplicantModal(null)}
-        title={applicantModal?.data ? "Edit Applicant" : "Add Applicant"}
-      >
-        <ApplicantFormModal
-          initial={applicantModal?.data}
-          jobs={jobs}
-          onSave={saveApplicant}
-          onCancel={() => setApplicantModal(null)}
-          saving={saving}
-        />
-      </Modal>
+      {selected && (
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm space-y-1">
+          <p>
+            <b>{selected.name}</b> · {selected.designation}
+          </p>
+          <p className="text-gray-600">
+            Gross: {taka(salaryGross(selected.salary || {}))}
+          </p>
+          <p className="text-gray-600">Month: {monthLabel(month)}</p>
+        </div>
+      )}
 
-      <Modal
-        open={!!trainingModal}
-        onClose={() => setTrainingModal(null)}
-        title={trainingModal?.data ? "Edit Training" : "New Training"}
-      >
-        <TrainingFormModal
-          initial={trainingModal?.data}
-          staff={staff}
-          onSave={saveTraining}
-          onCancel={() => setTrainingModal(null)}
-          saving={saving}
-        />
-      </Modal>
-
-      <Modal
-        open={!!documentModal}
-        onClose={() => setDocumentModal(null)}
-        title="Add Document"
-      >
-        <DocumentFormModal
-          staff={staff}
-          onSave={saveDocument}
-          onCancel={() => setDocumentModal(null)}
-          saving={saving}
-        />
-      </Modal>
-
-      <Modal
-        open={!!announcementModal}
-        onClose={() => setAnnouncementModal(null)}
-        title={
-          announcementModal?.data ? "Edit Announcement" : "New Announcement"
-        }
-      >
-        <AnnouncementFormModal
-          initial={announcementModal?.data}
-          onSave={saveAnnouncement}
-          onCancel={() => setAnnouncementModal(null)}
-          saving={saving}
-        />
-      </Modal>
+      <div className="flex gap-3 pt-2 border-t border-gray-200">
+        <button
+          onClick={handleCreate}
+          disabled={saving || !staffId}
+          className={btnPrimary}
+        >
+          {saving ? "Creating..." : "Create Slip"}
+        </button>
+        <button onClick={onCancel} className={btnOutline}>
+          Cancel
+        </button>
+      </div>
     </div>
   );
 };
