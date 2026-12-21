@@ -194,7 +194,7 @@ const Complaint_box = () => {
         </div>
       </section>
 
-      {/* কেন আপনার কথা দরকার */}
+      {/* কেন আপনার কথা দ*/}
       <section className="px-4 py-10 sm:py-14">
         <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           <div>
