@@ -115,6 +115,23 @@ const fmtDate = (d) =>
       })
     : "-";
 
+const fmtDateTime = (d) => {
+  if (!d) return "-";
+  try {
+    return new Date(d).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return String(d);
+  }
+};
+
 const salaryGross = (s) =>
   Number(s?.basic || 0) +
   Number(s?.houseRent || 0) +
@@ -1830,6 +1847,239 @@ const ComplaintsTab = ({ complaints, loading, refresh, onView, onDelete }) => {
 };
 
 // ============================================================
+// APPOINTMENTS TAB (public form submissions)
+// ============================================================
+const APPT_STATUS_LABEL = {
+  new: "New",
+  contacted: "Contacted",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+const APPT_STATUS_BADGE = {
+  new: "bg-blue-100 text-blue-800",
+  contacted: "bg-amber-100 text-amber-800",
+  completed: "bg-green-100 text-green-800",
+  cancelled: "bg-red-100 text-red-800",
+};
+const APPT_SERVICES = [
+  "Educational Consultation",
+  "Counseling",
+  "Scholarship Guidance",
+  "Admission Preparation",
+  "Study Abroad",
+  "Career Path Planning",
+];
+
+const AppointmentStatusBadge = ({ status }) => (
+  <span
+    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+      APPT_STATUS_BADGE[status] || "bg-gray-100 text-gray-700"
+    }`}
+  >
+    {APPT_STATUS_LABEL[status] || status || "-"}
+  </span>
+);
+
+const AppointmentsTab = ({
+  appointments,
+  loading,
+  refresh,
+  onView,
+  onDelete,
+  onStatusChange,
+}) => {
+  const [filters, setFilters] = useState({
+    status: "All",
+    service: "All",
+    q: "",
+  });
+
+  const stats = useMemo(() => {
+    const s = {
+      total: appointments.length,
+      new: 0,
+      contacted: 0,
+      completed: 0,
+    };
+    appointments.forEach((a) => {
+      if (s[a.status] !== undefined) s[a.status] += 1;
+    });
+    return s;
+  }, [appointments]);
+
+  const filtered = useMemo(() => {
+    const q = filters.q.trim().toLowerCase();
+    return appointments.filter((a) => {
+      if (filters.status !== "All" && a.status !== filters.status) return false;
+      if (filters.service !== "All" && a.service !== filters.service)
+        return false;
+      if (!q) return true;
+      return (
+        (a.firstName || "").toLowerCase().includes(q) ||
+        (a.lastName || "").toLowerCase().includes(q) ||
+        (a.phone || "").toLowerCase().includes(q) ||
+        (a.email || "").toLowerCase().includes(q) ||
+        (a.subject || "").toLowerCase().includes(q)
+      );
+    });
+  }, [appointments, filters]);
+
+  return (
+    <div className="space-y-4">
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Total" value={stats.total} />
+        <Stat label="New" value={stats.new} tone="text-blue-600" />
+        <Stat label="Contacted" value={stats.contacted} tone="text-amber-600" />
+        <Stat label="Completed" value={stats.completed} tone="text-green-600" />
+      </div>
+
+      {/* Toolbar */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+        <input
+          value={filters.q}
+          onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+          placeholder="Search name, phone, email, subject…"
+          className={`${inputCls} sm:max-w-xs`}
+        />
+        <select
+          value={filters.status}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, status: e.target.value }))
+          }
+          className={`${inputCls} sm:w-40`}
+        >
+          <option value="All">All Status</option>
+          {Object.entries(APPT_STATUS_LABEL).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <select
+          value={filters.service}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, service: e.target.value }))
+          }
+          className={`${inputCls} sm:w-56`}
+        >
+          <option value="All">All Services</option>
+          {APPT_SERVICES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <button onClick={refresh} className={btnOutline} disabled={loading}>
+          🔄 Refresh
+        </button>
+      </div>
+
+      <p className="text-sm text-gray-500">
+        Showing <b>{filtered.length}</b> of <b>{appointments.length}</b>
+      </p>
+
+      {loading && appointments.length === 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
+          Loading appointments…
+        </div>
+      )}
+      {!loading && appointments.length === 0 && (
+        <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+          <p className="text-gray-700 font-semibold">No appointments yet</p>
+          <p className="text-sm text-gray-400 mt-1">
+            কেউ Appointment ফর্ম সাবমিট করলে এখানে দেখা যাবে।
+          </p>
+        </div>
+      )}
+
+      {filtered.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+          {filtered.map((a) => (
+            <div
+              key={a._id}
+              className="p-4 flex flex-col lg:flex-row lg:items-start gap-3 hover:bg-gray-50"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-bold text-gray-900">
+                    {`${a.firstName || ""} ${a.lastName || ""}`.trim() || "—"}
+                  </p>
+                  <AppointmentStatusBadge status={a.status} />
+                  {a.service && (
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#004d5a]/10 text-[#004d5a]">
+                      {a.service}
+                    </span>
+                  )}
+                </div>
+
+                {/* কে কখন ফর্ম পূরণ করেছে */}
+                <p className="mt-1 text-xs text-[#006b7a] font-semibold">
+                  🕒 Submitted: {fmtDateTime(a.submittedAt || a.createdAt)}
+                </p>
+
+                <p className="mt-1 text-xs text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
+                  {a.phone && (
+                    <a href={`tel:${a.phone}`} className="hover:underline">
+                      📞 {a.phone}
+                    </a>
+                  )}
+                  {a.email && (
+                    <a
+                      href={`mailto:${a.email}`}
+                      className="hover:underline break-all"
+                    >
+                      ✉ {a.email}
+                    </a>
+                  )}
+                </p>
+
+                {a.subject && (
+                  <p className="mt-2 text-sm font-medium text-gray-800">
+                    {a.subject}
+                  </p>
+                )}
+                {a.message && (
+                  <p className="mt-1 text-sm text-gray-600 line-clamp-2">
+                    {a.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex lg:flex-col gap-2 lg:items-end shrink-0 items-center flex-wrap">
+                <select
+                  value={a.status || "new"}
+                  onChange={(e) => onStatusChange(a, e.target.value)}
+                  className="border border-gray-300 rounded-lg px-2 py-1 text-xs"
+                >
+                  {Object.entries(APPT_STATUS_LABEL).map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => onView(a)}
+                  className="text-xs font-semibold text-[#004d5a] hover:underline"
+                >
+                  View
+                </button>
+                <button
+                  onClick={() => onDelete(a)}
+                  className="text-xs font-semibold text-red-600 hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================
 // STUDENT FORM MODAL
 // ============================================================
 const EMPTY_STUDENT = {
@@ -3243,6 +3493,7 @@ const ManagerDashboard = () => {
   const [documents, setDocuments] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [complaints, setComplaints] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [payroll, setPayroll] = useState([]);
   const [overview, setOverview] = useState({});
   const [settings, setSettings] = useState({
@@ -3264,6 +3515,13 @@ const ManagerDashboard = () => {
     managerNotes: "",
   });
   const [savingComplaint, setSavingComplaint] = useState(false);
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [appointmentEdit, setAppointmentEdit] = useState({
+    status: "new",
+    managerNotes: "",
+  });
+  const [savingAppointment, setSavingAppointment] = useState(false);
 
   // Staff filters
   const [staffSearch, setStaffSearch] = useState("");
@@ -3352,6 +3610,18 @@ const ManagerDashboard = () => {
       console.error("loadComplaints:", e.message);
     } finally {
       setComplaintsLoading(false);
+    }
+  }, [safeApi]);
+
+  const loadAppointments = useCallback(async () => {
+    setAppointmentsLoading(true);
+    try {
+      const res = await safeApi("/appointments");
+      if (res) setAppointments(pickItems(res, "appointments"));
+    } catch (e) {
+      console.error("loadAppointments:", e.message);
+    } finally {
+      setAppointmentsLoading(false);
     }
   }, [safeApi]);
 
@@ -3445,10 +3715,16 @@ const ManagerDashboard = () => {
     })();
   }, [safeApi]);
 
+  // ===== Load appointments once (sidebar badge) =====
+  useEffect(() => {
+    loadAppointments();
+  }, [loadAppointments]);
+
   // ===== Tab-based loading =====
   useEffect(() => {
     if (tab === "staff") loadStaff();
     else if (tab === "complaints") loadComplaints();
+    else if (tab === "appointments") loadAppointments();
     else if (tab === "students") {
       loadStudents();
       loadBatches();
@@ -3721,6 +3997,64 @@ const ManagerDashboard = () => {
     }
   };
 
+  // ===== Appointments =====
+  const openAppointment = (a) => {
+    setSelectedAppointment(a);
+    setAppointmentEdit({
+      status: a.status || "new",
+      managerNotes: a.managerNotes || "",
+    });
+  };
+  const saveAppointment = async () => {
+    if (!selectedAppointment) return;
+    setSavingAppointment(true);
+    try {
+      const res = await safeApi(`/appointments/${selectedAppointment._id}`, {
+        method: "PATCH",
+        body: JSON.stringify(appointmentEdit),
+      });
+      setAppointments((prev) =>
+        prev.map((a) =>
+          a._id === selectedAppointment._id
+            ? res?.appointment || { ...a, ...appointmentEdit }
+            : a,
+        ),
+      );
+      setSelectedAppointment(null);
+    } catch (e) {
+      alert(e.message || "Update failed");
+    } finally {
+      setSavingAppointment(false);
+    }
+  };
+  const changeAppointmentStatus = async (a, status) => {
+    const prevStatus = a.status;
+    setAppointments((prev) =>
+      prev.map((x) => (x._id === a._id ? { ...x, status } : x)),
+    );
+    try {
+      await safeApi(`/appointments/${a._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+    } catch (e) {
+      setAppointments((prev) =>
+        prev.map((x) => (x._id === a._id ? { ...x, status: prevStatus } : x)),
+      );
+      alert(e.message || "Update failed");
+    }
+  };
+  const deleteAppointment = async (a) => {
+    if (!window.confirm("Delete this appointment permanently?")) return;
+    try {
+      await safeApi(`/appointments/${a._id}`, { method: "DELETE" });
+      setAppointments((prev) => prev.filter((x) => x._id !== a._id));
+      if (selectedAppointment?._id === a._id) setSelectedAppointment(null);
+    } catch (e) {
+      alert(e.message || "Delete failed");
+    }
+  };
+
   // ===== Settings =====
   const saveSettings = async (form) => {
     setSaving(true);
@@ -3847,6 +4181,12 @@ const ManagerDashboard = () => {
                 }`}
               >
                 {m.label}
+                {m.key === "appointments" &&
+                  appointments.filter((a) => a.status === "new").length > 0 && (
+                    <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
+                      {appointments.filter((a) => a.status === "new").length}
+                    </span>
+                  )}
                 {m.key === "complaints" && complaints.length > 0 && (
                   <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
                     {complaints.length}
@@ -4220,6 +4560,18 @@ const ManagerDashboard = () => {
               refresh={loadComplaints}
               onView={openComplaint}
               onDelete={deleteComplaint}
+            />
+          )}
+
+          {/* APPOINTMENTS */}
+          {tab === "appointments" && (
+            <AppointmentsTab
+              appointments={appointments}
+              loading={appointmentsLoading}
+              refresh={loadAppointments}
+              onView={openAppointment}
+              onDelete={deleteAppointment}
+              onStatusChange={changeAppointmentStatus}
             />
           )}
 
@@ -4719,13 +5071,7 @@ const ManagerDashboard = () => {
           )}
 
           {/* Placeholder tabs */}
-          {[
-            "appointments",
-            "attendance",
-            "finance",
-            "history",
-            "reports",
-          ].includes(tab) && (
+          {["attendance", "finance", "history", "reports"].includes(tab) && (
             <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
               <p className="text-gray-700 font-semibold">
                 {currentMenuItem?.label}
@@ -4944,6 +5290,123 @@ const ManagerDashboard = () => {
             onCancel={() => setModal({ type: null, data: null })}
             saving={saving}
           />
+        )}
+      </Modal>
+
+      {/* APPOINTMENT DETAIL MODAL */}
+      <Modal
+        open={!!selectedAppointment}
+        onClose={() => setSelectedAppointment(null)}
+        title="Appointment Details"
+      >
+        {selectedAppointment && (
+          <div className="space-y-5">
+            <div className="bg-gradient-to-r from-[#004d5a] to-[#006b7a] text-white rounded-xl p-4">
+              <p className="text-xs uppercase opacity-80">
+                {selectedAppointment.service || "Appointment Request"}
+              </p>
+              <p className="text-lg font-bold mt-1">
+                {`${selectedAppointment.firstName || ""} ${
+                  selectedAppointment.lastName || ""
+                }`.trim() || "—"}
+              </p>
+              <p className="text-sm opacity-90 mt-1">
+                🕒 Submitted:{" "}
+                {fmtDateTime(
+                  selectedAppointment.submittedAt ||
+                    selectedAppointment.createdAt,
+                )}
+              </p>
+            </div>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+              {[
+                ["Phone", selectedAppointment.phone],
+                ["Email", selectedAppointment.email],
+                ["Service", selectedAppointment.service],
+                ["Subject", selectedAppointment.subject],
+                [
+                  "Submitted At",
+                  fmtDateTime(
+                    selectedAppointment.submittedAt ||
+                      selectedAppointment.createdAt,
+                  ),
+                ],
+                ["Last Updated", fmtDateTime(selectedAppointment.updatedAt)],
+              ].map(([k, v]) => (
+                <div key={k} className="border-b border-gray-100 pb-1.5">
+                  <dt className="text-xs text-gray-500">{k}</dt>
+                  <dd className="font-medium break-words">{v || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div>
+              <h4 className="text-sm font-bold text-[#004d5a] mb-1">Message</h4>
+              <p className="text-sm text-gray-800 whitespace-pre-wrap bg-gray-50 border border-gray-200 rounded-lg p-3">
+                {selectedAppointment.message || "No message"}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Status
+              </label>
+              <select
+                value={appointmentEdit.status}
+                onChange={(e) =>
+                  setAppointmentEdit((f) => ({ ...f, status: e.target.value }))
+                }
+                className={inputCls}
+              >
+                {Object.entries(APPT_STATUS_LABEL).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Manager Notes
+              </label>
+              <textarea
+                rows={3}
+                value={appointmentEdit.managerNotes}
+                onChange={(e) =>
+                  setAppointmentEdit((f) => ({
+                    ...f,
+                    managerNotes: e.target.value,
+                  }))
+                }
+                className={inputCls}
+                placeholder="Internal notes…"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-2 border-t border-gray-200">
+              <button
+                onClick={saveAppointment}
+                disabled={savingAppointment}
+                className={btnPrimary}
+              >
+                {savingAppointment ? "Saving..." : "Save Changes"}
+              </button>
+              <button
+                onClick={() => deleteAppointment(selectedAppointment)}
+                className={btnDanger}
+              >
+                Delete
+              </button>
+              <button
+                onClick={() => setSelectedAppointment(null)}
+                className={btnOutline}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         )}
       </Modal>
 
