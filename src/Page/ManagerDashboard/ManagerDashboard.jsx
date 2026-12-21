@@ -1888,6 +1888,8 @@ const AppointmentStatusBadge = ({ status }) => (
 const AppointmentsTab = ({
   appointments,
   loading,
+  error,
+  updatedAt,
   refresh,
   onView,
   onDelete,
@@ -1980,8 +1982,20 @@ const AppointmentsTab = ({
         </button>
       </div>
 
+      {error && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          ⚠ Appointments লোড হয়নি: <b>{error}</b>
+        </div>
+      )}
+
       <p className="text-sm text-gray-500">
         Showing <b>{filtered.length}</b> of <b>{appointments.length}</b>
+        {updatedAt && (
+          <span className="ml-2 text-xs text-gray-400">
+            · Auto-refresh ON · Last updated{" "}
+            {updatedAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka" })}
+          </span>
+        )}
       </p>
 
       {loading && appointments.length === 0 && (
@@ -1989,7 +2003,7 @@ const AppointmentsTab = ({
           Loading appointments…
         </div>
       )}
-      {!loading && appointments.length === 0 && (
+      {!loading && !error && appointments.length === 0 && (
         <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
           <p className="text-gray-700 font-semibold">No appointments yet</p>
           <p className="text-sm text-gray-400 mt-1">
@@ -3521,6 +3535,8 @@ const ManagerDashboard = () => {
   });
   const [savingComplaint, setSavingComplaint] = useState(false);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+  const [appointmentsError, setAppointmentsError] = useState("");
+  const [appointmentsUpdatedAt, setAppointmentsUpdatedAt] = useState(null);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [appointmentEdit, setAppointmentEdit] = useState({
     status: "new",
@@ -3618,17 +3634,25 @@ const ManagerDashboard = () => {
     }
   }, [safeApi]);
 
-  const loadAppointments = useCallback(async () => {
-    setAppointmentsLoading(true);
-    try {
-      const res = await safeApi("/appointments");
-      if (res) setAppointments(pickItems(res, "appointments"));
-    } catch (e) {
-      console.error("loadAppointments:", e.message);
-    } finally {
-      setAppointmentsLoading(false);
-    }
-  }, [safeApi]);
+  const loadAppointments = useCallback(
+    async (silent = false) => {
+      if (!silent) setAppointmentsLoading(true);
+      try {
+        const res = await safeApi("/appointments");
+        if (res) {
+          setAppointments(pickItems(res, "appointments"));
+          setAppointmentsError("");
+          setAppointmentsUpdatedAt(new Date());
+        }
+      } catch (e) {
+        console.error("loadAppointments:", e.message);
+        setAppointmentsError(e.message || "Failed to load appointments");
+      } finally {
+        if (!silent) setAppointmentsLoading(false);
+      }
+    },
+    [safeApi],
+  );
 
   const loadLeaves = useCallback(async () => {
     setLoading(true);
@@ -3721,8 +3745,18 @@ const ManagerDashboard = () => {
   }, [safeApi]);
 
   // ===== Load appointments once (sidebar badge) =====
+  // + auto-refresh every 15s and when the window regains focus
   useEffect(() => {
     loadAppointments();
+    const id = setInterval(() => {
+      if (!document.hidden) loadAppointments(true);
+    }, 15000);
+    const onFocus = () => loadAppointments(true);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [loadAppointments]);
 
   // ===== Tab-based loading =====
@@ -4573,7 +4607,9 @@ const ManagerDashboard = () => {
             <AppointmentsTab
               appointments={appointments}
               loading={appointmentsLoading}
-              refresh={loadAppointments}
+              error={appointmentsError}
+              updatedAt={appointmentsUpdatedAt}
+              refresh={() => loadAppointments()}
               onView={openAppointment}
               onDelete={deleteAppointment}
               onStatusChange={changeAppointmentStatus}
@@ -5550,7 +5586,7 @@ const ManagerDashboard = () => {
   );
 };
 
-// ===========================================================
+// ============================================================
 // New payroll form (choose staff → build slip)
 // ============================================================
 const PayrollNewForm = ({

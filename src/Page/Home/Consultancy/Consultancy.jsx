@@ -3,10 +3,9 @@ import professorImg from "../../../image/profile.jpg";
 import HossainImg from "../../../image/Hridoy-Ustaz-01.png";
 import MamunImg from "../../../image/Abdullahmanun.jpg";
 import Mujahudul from "../../../image/Mujahidustad.jpeg";
-const API = (import.meta.env.VITE_API_URL || "http://localhost:5010").replace(
-  /\/+$/,
-  "",
-);
+const API = (
+  import.meta.env.VITE_API_URL || "https://api.tarbiyahonline.com"
+).replace(/\/+$/, "");
 
 const Appointment = () => {
   const [formData, setFormData] = useState({
