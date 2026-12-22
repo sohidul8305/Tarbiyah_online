@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router";
 import SpokenEnglishImg from "../../image/spokingenglish.png";
+import SpokenThumbImg from "../../image/Spoking Thumb.png";
 import Footer from "../Navbar/Footer/Footer";
 import Navbar from "../Navbar/Navbar";
 
@@ -1031,9 +1032,9 @@ const SpokenEnglishKids = () => {
                 className="block relative group overflow-hidden rounded-2xl shadow-md"
               >
                 <img
-                  src={SpokenEnglishImg}
+                  src={SpokenThumbImg}
                   alt="Spoken English for Kids"
-                  className="w-full h-auto object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="block w-full h-auto object-cover transition-transform duration-300 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-black/30 flex items-center justify-center transition-colors group-hover:bg-black/40">
                   <div className="w-12 h-12 bg-[#008080] rounded-full flex items-center justify-center shadow-lg text-white transition-transform group-hover:scale-110">
