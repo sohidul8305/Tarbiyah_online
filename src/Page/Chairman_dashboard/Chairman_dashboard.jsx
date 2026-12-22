@@ -2439,6 +2439,7 @@ const JobFormModal = ({ initial, onSave, onCancel, saving }) => {
     salary: initial?.salary || "",
     description: initial?.description || "",
     requirements: initial?.requirements || "",
+
     status: initial?.status || "Open",
   }));
   const [err, setErr] = useState("");
