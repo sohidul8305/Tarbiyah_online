@@ -60,6 +60,7 @@ import UsersManagement from "../Page/Dashboard/Admin/UsersManagement";
 import CoursesManagement from "../Page/Dashboard/Admin/CoursesManagement";
 import TeachersManagement from "../Page/Dashboard/Admin/TeachersManagement";
 import Reports from "../Page/Dashboard/Admin/Reports";
+import SpokenEnglishKids from "../Components/spoken_english_kids/spoken_english_kids";
 
 // ===== অন্যান্য পেজ =====
 import Campus from "../Page/Campus/Campus";
@@ -155,6 +156,7 @@ import Enroll_tajweed_english_version from "../Components/Enroll_tajweed_english
 import Campus_login from "../Page/Campus_login/Campus_login";
 import Course_quran_elders_advanced_tajweed from "../Components/Course_quran_elders_advanced_tajweed/Course_quran_elders_advanced_tajweed";
 import Course_quran_elders_advanced_tajweed_enroll from "../Components/Course_quran_elders_advanced_tajweed_enroll/Course_quran_elders_advanced_tajweed_enroll";
+// import course_alemiah_spoken_english_kids from "../Components/course_alemiah_spoken_english_kids/course_alemiah_spoken_english_kids";
 
 import Admission_now from "../Components/Admission_now/Admission_now";
 import Dashboard from "../Page/Dashboard/Dashboard";
@@ -254,7 +256,6 @@ export const router = createBrowserRouter([
         path: "/complaint-box",
         element: <Complaint_box></Complaint_box>,
       },
-      ,
     ],
   },
 
@@ -360,6 +361,7 @@ export const router = createBrowserRouter([
     path: "/enroll/tajweed/english-version",
     element: <Enroll_tajweed_english_version></Enroll_tajweed_english_version>,
   },
+
   {
     path: "/admission-now",
     element: <Admission_now></Admission_now>,
@@ -369,6 +371,10 @@ export const router = createBrowserRouter([
     element: (
       <Course_quran_elders_advanced_tajweed></Course_quran_elders_advanced_tajweed>
     ),
+  },
+  {
+    path: "/course/alemiah/spoken-english-kids",
+    element: <SpokenEnglishKids />,
   },
   {
     path: "/course/kids/tajweed/enrollbnagla",

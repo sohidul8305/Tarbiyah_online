@@ -1,36 +1,20 @@
-import React from "react";
-import alemiyahbanner from "../../image/alemiyahkidsbanner.png";
-import alemiaImg from "../../image/Coursecover.png";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router";
-import AlimiyahBannerImg from "../../image/arbiyaprogrambabanner.jpg";
 import {
-  FaCheckCircle,
-  FaClock,
-  FaLaptop,
   FaAward,
-  FaBookOpen,
   FaUsers,
   FaStar,
   FaArrowRight,
   FaGraduationCap,
-  FaChild,
-  FaMosque,
-  FaQuran,
-  FaHands,
-  FaHeart,
-  FaLightbulb,
-  FaRocket,
-  FaUserGraduate,
-  FaCalendarAlt,
-  FaGlobe,
-  FaShieldAlt,
 } from "react-icons/fa";
+import alemiyahbanner from "../../image/alemiyahkidsbanner.png";
+import alemiaImg from "../../image/Coursecover.png";
+import AlimiyahBannerImg from "../../image/arbiyaprogrambabanner.jpg";
+import spokenEnglishImg from "../../image/spokingenglish.png";
 
 // --- Language Hook (copied from DiplomaDetails for consistency) ---
-import { useState as useStateHook, useEffect } from "react";
-
 export const useLanguage = () => {
-  const [language, setLanguage] = useStateHook(
+  const [language, setLanguage] = useState(
     () => localStorage.getItem("language") || "en",
   );
 
@@ -82,6 +66,18 @@ const Alemiah = () => {
       }),
       image: AlimiyahBannerImg,
     },
+    {
+      id: "spoken-english-kids",
+      title: t({
+        en: "Spoken English for Kids",
+        bn: "স্পোকেন ইংলিশ ফর কিডস",
+      }),
+      subtitle: t({
+        en: "Fun online classes that help children speak English with confidence",
+        bn: "আনন্দের সাথে আত্মবিশ্বাসী হয়ে ইংরেজিতে কথা বলা শেখার অনলাইন ক্লাস",
+      }),
+      image: spokenEnglishImg,
+    },
   ];
 
   return (
@@ -103,8 +99,8 @@ const Alemiah = () => {
                 <img
                   src={alemiaImg}
                   alt={t({
-                    en: "Alemiah Program Banner",
-                    bn: "আলেমিয়াহ প্রোগ্রাম ব্যানার",
+                    en: "Alimiyah Program Banner",
+                    bn: "আলিমিয়াহ প্রোগ্রাম ব্যানার",
                   })}
                   className="w-full h-full lg:h-[360px] rounded-xl shadow-xl object-fill"
                 />
@@ -121,16 +117,9 @@ const Alemiah = () => {
                   })}
                 </span>
                 <h1 className="text-3xl md:text-5xl font-bold leading-tight">
-                  {t({
-                    en: "Alimiyah",
-                    bn: "আলেমিয়াহ",
-                  })}{" "}
-                  <br />
+                  {t({ en: "Alimiyah", bn: "আলিমিয়াহ" })} <br />
                   <span className="text-yellow-400 relative">
-                    {t({
-                      en: "Program",
-                      bn: "প্রোগ্রাম",
-                    })}
+                    {t({ en: "Program", bn: "প্রোগ্রাম" })}
                     <svg
                       className="absolute -bottom-2 left-0 w-full h-2"
                       viewBox="0 0 200 10"
@@ -160,7 +149,9 @@ const Alemiah = () => {
                   <p className="text-xs text-gray-300">
                     {t({ en: "Rating", bn: "রেটিং" })}
                   </p>
-                  <p className="text-sm font-bold">৪.৯ (৫)</p>
+                  <p className="text-sm font-bold">
+                    {t({ en: "4.9 (5)", bn: "৪.৯ (৫)" })}
+                  </p>
                 </div>
                 <div className="bg-white/5 px-4 py-3 rounded-xl backdrop-blur-sm border border-white/10 text-center hover:bg-white/10 transition-all">
                   <FaGraduationCap className="text-yellow-400 text-2xl mx-auto mb-1" />
@@ -168,7 +159,10 @@ const Alemiah = () => {
                     {t({ en: "Programs", bn: "প্রোগ্রাম" })}
                   </p>
                   <p className="text-sm font-bold">
-                    {t({ en: "2", bn: "২টি" })}
+                    {t({
+                      en: `${courses.length}`,
+                      bn: `${courses.length.toLocaleString("bn-BD")}টি`,
+                    })}
                   </p>
                 </div>
                 <div className="bg-white/5 px-4 py-3 rounded-xl backdrop-blur-sm border border-white/10 text-center hover:bg-white/10 transition-all">
@@ -177,10 +171,7 @@ const Alemiah = () => {
                     {t({ en: "Certificate", bn: "সার্টিফিকেট" })}
                   </p>
                   <p className="text-sm font-bold">
-                    {t({
-                      en: "Alimiyah Sanad",
-                      bn: "আলেমিয়াহ সনদ",
-                    })}
+                    {t({ en: "Alimiyah Sanad", bn: "আলিমিয়াহ সনদ" })}
                   </p>
                 </div>
                 <div className="bg-white/5 px-4 py-3 rounded-xl backdrop-blur-sm border border-white/10 text-center hover:bg-white/10 transition-all">
@@ -188,7 +179,9 @@ const Alemiah = () => {
                   <p className="text-xs text-gray-300">
                     {t({ en: "Students", bn: "ছাত্র" })}
                   </p>
-                  <p className="text-sm font-bold">১৩০০+</p>
+                  <p className="text-sm font-bold">
+                    {t({ en: "1300+", bn: "১৩০০+" })}
+                  </p>
                 </div>
               </div>
             </div>
@@ -199,16 +192,7 @@ const Alemiah = () => {
         <div className="mt-16">
           <div className="text-center mb-10">
             <h2 className="text-3xl font-bold text-[#002b2b] mb-3">
-              {t({
-                en: "Our Programs",
-                bn: "আমাদের প্রোগ্রামসমূহ",
-              })}{" "}
-              <span className="text-yellow-500">
-                {t({
-                  en: "",
-                  bn: "",
-                })}
-              </span>
+              {t({ en: "Our Programs", bn: "আমাদের প্রোগ্রামসমূহ" })}
             </h2>
             <p className="text-gray-600 max-w-2xl mx-auto">
               {t({
@@ -218,10 +202,10 @@ const Alemiah = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {courses.map((course, index) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {courses.map((course) => (
               <div
-                key={index}
+                key={course.id}
                 className="bg-white rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-300 overflow-hidden border border-gray-100 flex flex-col"
               >
                 {/* Top Image Banner with Overlays */}
@@ -233,9 +217,9 @@ const Alemiah = () => {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
 
-                  <div className="absolute top-3 left-3 right-3 flex justify-between items-center text-white text-xs font-semibold">
+                  <div className="absolute top-3 left-3 right-3 flex justify-between items-center text-xs">
                     <span className="flex items-center gap-1 drop-shadow bg-yellow-500 text-black px-2.5 py-1 rounded-full font-bold">
-                      {t({ en: "Top", bn: "শীর্ষ" })}{" "}
+                      {t({ en: "Top", bn: "শীর্ষ" })}
                       <FaStar className="text-black inline" />
                     </span>
                   </div>
@@ -249,19 +233,18 @@ const Alemiah = () => {
 
                 {/* Card Body with Only Subtitle and Details Button */}
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <p className="text-gray-600 text-xs leading-relaxed">
-                      {course.subtitle}
-                    </p>
-                  </div>
+                  <p className="text-gray-600 text-xs leading-relaxed">
+                    {course.subtitle}
+                  </p>
 
                   {/* Button Footer */}
                   <div className="border-t border-gray-100 pt-3 flex items-center justify-end">
-                    <Link to={`/course/alemiah/${course.id}`}>
-                      <button className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-5 py-2 rounded-full transition-all duration-300 text-sm flex items-center gap-2 shadow-md">
-                        <span>{t({ en: "Details", bn: "বিস্তারিত" })}</span>
-                        <FaArrowRight className="text-xs" />
-                      </button>
+                    <Link
+                      to={`/course/alemiah/${course.id}`}
+                      className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-5 py-2 rounded-full transition-all duration-300 text-sm flex items-center gap-2 shadow-md"
+                    >
+                      <span>{t({ en: "Details", bn: "বিস্তারিত" })}</span>
+                      <FaArrowRight className="text-xs" />
                     </Link>
                   </div>
                 </div>
