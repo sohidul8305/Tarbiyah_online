@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router-dom";
 import Navbar from "../../Components/Navbar/Navbar";
 import Footer from "../../Components/Navbar/Footer/Footer";
-import { useLanguage } from ".././../context/useLanguage";
+import { useLanguage } from "../../context/useLanguage";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API = import.meta.env.VITE_API_URL || "https://api.tarbiyahonline.com";
 
 const text = {
   title: { en: "Employee Login", bn: "কর্মী লগইন" },
@@ -83,7 +83,7 @@ const Employee_login = () => {
 
       <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-14">
         <div className="w-full max-w-md lg:max-w-4xl grid lg:grid-cols-2 overflow-hidden rounded-2xl bg-white shadow-2xl">
-          {/* বাম পাশ: শুধু বড় স্ক্রিনে */}
+          {/* বাম পাশ শুধু বড় স্ক্রিনে */}
           <div className="hidden lg:flex flex-col justify-center gap-4 bg-gradient-to-br from-[#004d5a] to-[#006b7a] p-10 text-white">
             <h2 className="text-3xl font-bold leading-snug">
               {t(text.welcome)}
