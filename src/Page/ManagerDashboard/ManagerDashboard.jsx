@@ -947,7 +947,7 @@ const SalarySlip = ({
         <div className="flex justify-between items-start gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide opacity-80">
-              Tarbiyah Online Academy
+              Tarbiyah Online Madrasha
             </p>
             <h3 className="text-xl font-bold mt-1">Salary Slip</h3>
             <p className="text-sm opacity-90">{monthLabel(form.month)}</p>
@@ -4181,9 +4181,9 @@ const ManagerDashboard = () => {
           </button>
           <img src={logo} alt="Tarbiyah" className="h-9 w-auto" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs opacity-80">Tarbiyah Online Academy</p>
+            <p className="text-xs opacity-80">Tarbiyah Online Madrasha</p>
             <h1 className="text-base sm:text-lg font-bold truncate">
-              Manager Dashboard
+              Incharge Dashboard
             </h1>
           </div>
           <span className="hidden sm:block text-sm opacity-90">
