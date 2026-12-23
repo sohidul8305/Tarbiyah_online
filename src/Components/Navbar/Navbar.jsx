@@ -42,6 +42,7 @@ const Navbar = () => {
       teacherLogin: "Teacher Login",
       adminLogin: "Admin Login",
       studentLogin: "Student Login",
+      employeeLogin: "Employee Login",
       joinNow: "Join Now",
       academicHub: "Academic Hub",
       campus: "Campus",
@@ -87,6 +88,7 @@ const Navbar = () => {
       teacherLogin: "শিক্ষক লগইন",
       adminLogin: "অ্যাডমিন লগইন",
       studentLogin: "শিক্ষার্থী লগইন",
+      employeeLogin: "কর্মী লগইন",
       joinNow: "যুক্ত হোন",
       academicHub: "একাডেমিক হাব",
       campus: "ক্যাম্পাস",
@@ -104,8 +106,6 @@ const Navbar = () => {
   useEffect(() => {
     localStorage.setItem("language", language);
     document.documentElement.lang = language;
-
-    // পুরো ওয়েবসাইটের অন্যান্য কম্পোনেন্টগুলোকে ভাষা পরিবর্তনের সিগন্যাল পাঠানোর
     window.dispatchEvent(new Event("languageChange"));
   }, [language]);
 
@@ -307,7 +307,6 @@ const Navbar = () => {
               >
                 {t.tarbiyahOnline}
               </Link>
-              {/* নতুন ২টি এক্সটার্নাল লিংক */}
               <a
                 href="https://zaytunaeducation.com/"
                 target="_blank"
@@ -331,10 +330,10 @@ const Navbar = () => {
             {t.consultancy}
           </Link>
 
-          {/* Portal Login Dropdown */}
+          {/* Portal Login Dropdown — Employee Login সহ */}
           <div className="relative group cursor-pointer">
             <span className="flex items-center gap-1">{t.portalLogin} ▾</span>
-            <div className="absolute top-full left-0 w-40 bg-white shadow-xl rounded-md hidden group-hover:block z-50 p-2">
+            <div className="absolute top-full left-0 w-48 bg-white shadow-xl rounded-md hidden group-hover:block z-50 p-2">
               <Link
                 to="/teacher-login"
                 className="block px-4 py-2 hover:bg-gray-100"
@@ -352,6 +351,12 @@ const Navbar = () => {
                 className="block px-4 py-2 hover:bg-gray-100"
               >
                 {t.studentLogin}
+              </Link>
+              <Link
+                to="/employee-login"
+                className="block px-4 py-2 hover:bg-gray-100 font-semibold border-t mt-1 pt-2"
+              >
+                {t.employeeLogin}
               </Link>
             </div>
           </div>
@@ -552,7 +557,6 @@ const Navbar = () => {
             </div>
           </div>
 
-          {/* Other Activities (Mobile) */}
           <div className="py-1">
             <span className="block text-gray-500 text-xs uppercase mb-1">
               {t.otherActivities}
@@ -572,7 +576,6 @@ const Navbar = () => {
               >
                 {t.tarbiyahOnline}
               </Link>
-              {/* নতুন ২টি এক্সটার্নাল লিংক মোবাইল মেনুতে */}
               <a
                 href="https://zaytunaeducation.com/"
                 target="_blank"
@@ -602,6 +605,7 @@ const Navbar = () => {
             {t.consultancy}
           </Link>
 
+          {/* Mobile Portal Login — Employee Login সহ */}
           <div className="py-1">
             <span className="block text-gray-500 text-xs uppercase mb-1">
               {t.portalLogin}
@@ -627,6 +631,13 @@ const Navbar = () => {
                 className="block py-1 hover:text-teal-700"
               >
                 {t.studentLogin}
+              </Link>
+              <Link
+                to="/employee-login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-1 hover:text-teal-700 font-semibold"
+              >
+                {t.employeeLogin}
               </Link>
             </div>
           </div>

@@ -1,4 +1,6 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Outlet } from "react-router-dom";
+// import Employee_login from "../Page/Employee_login/Employee_login";
+import Employee_dashboard from "../Page/Employee_dashboard/Employee_dashboard";
 
 // ===== লেআউট =====
 import RootLayouts from "../Layouts/RootLayouts";
@@ -189,13 +191,11 @@ import ManagerDashboard from "../Page/ManagerDashboard/ManagerDashboard";
 import Chairman_login from "../Page/Chairman_login/Chairman_login";
 import Chairman_dashboard from "../Page/Chairman_dashboard/Chairman_dashboard";
 import Complaint_box from "../Page/Complaint_box/Complaint_box";
+import Employee_login from "../Page/Employee/Employee_login";
 
 // Course_kids_tajweed_enrollbnagla.jsx;
 //
 export const router = createBrowserRouter([
-  // ==========================================
-  // ১. পাবলিক রাউট (RootLayouts - হেডার/ফুটার সহ)
-  // ==========================================
   {
     path: "/",
     element: <RootLayouts />,
@@ -258,9 +258,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
-
-  // Details page all  route
-
   {
     path: "/course/diploma/details",
     element: <DiplomaDetails></DiplomaDetails>,
@@ -338,10 +335,6 @@ export const router = createBrowserRouter([
     element: <EldersQuidaDetails></EldersQuidaDetails>,
   },
   {
-    path: "/course/quran/elders-quida",
-    element: <EldersQuidaDetails></EldersQuidaDetails>,
-  },
-  {
     path: "/course/Albakarah/details",
     element: <Course_quran_elders_hifz></Course_quran_elders_hifz>,
   },
@@ -361,7 +354,6 @@ export const router = createBrowserRouter([
     path: "/enroll/tajweed/english-version",
     element: <Enroll_tajweed_english_version></Enroll_tajweed_english_version>,
   },
-
   {
     path: "/admission-now",
     element: <Admission_now></Admission_now>,
@@ -418,7 +410,6 @@ export const router = createBrowserRouter([
       <Course_kids_quidaelders_enrollbnagla></Course_kids_quidaelders_enrollbnagla>
     ),
   },
-
   {
     path: "/enroll/alemiyah/english-version",
     element: (
@@ -451,7 +442,6 @@ export const router = createBrowserRouter([
     path: "/course/recorded/surah-mulk-hifz",
     element: <Surahmulk_details></Surahmulk_details>,
   },
-
   { path: "student-profile", element: <Student_profile /> },
   { path: "student-result", element: <Student_result /> },
   { path: "student-acedemic", element: <Student_acedemic /> },
@@ -469,59 +459,7 @@ export const router = createBrowserRouter([
   { path: "/teacher-assignments", element: <Teacher_assignments /> },
   { path: "/teacher-quizzes", element: <Teacher_quizzes /> },
   { path: "/teacher-short-questions", element: <Short_questions /> },
-  { path: "/admin-profile", element: <Admin_profile /> },
-  { path: "/admin-dashboard/department", element: <Department /> },
-  { path: "/admin-dashboard/today-class", element: <Today_class /> },
-  { path: "/admin-students/add", element: <Add_student /> },
-  { path: "/admin-students/batch", element: <Student_batch /> },
-  { path: "/admin-students/profile", element: <Adminstudent_profile /> },
-  { path: "/admin-students/admission", element: <Student_admission /> },
-  { path: "/admin-teachers/assign", element: <Teacher_assign /> },
-  { path: "/admin-teachers/schedule", element: <Class_shedule /> },
-  { path: "/admin-teachers/attendance", element: <Teacher_attence /> },
-  { path: "/admin-teachers/overview", element: <Teacher_overview /> },
-  { path: "/admin-batch-course/batch-make", element: <Batch_make /> },
-  { path: "/admin-batch-course/syllabus", element: <Syllabus /> },
-  { path: "/admin-batch-course/clear-routine", element: <Clear_routing /> },
-  { path: "/admin-finance/admin-fee", element: <Admin_fee /> },
-  { path: "/admin-finance/monthly-fee", element: <Monthly_fee /> },
-  { path: "/admin-finance/invoice", element: <Invoice /> },
-  { path: "/admin-finance/report", element: <Report /> },
-  { path: "/admin-exam/make", element: <Exam_make /> },
-  { path: "/admin-exam/result", element: <Result_publish /> },
-  { path: "/admin-exam/certificate", element: <Certificate_permission /> },
-  { path: "/admin-reports/admission", element: <Admission_report /> },
-  { path: "/admin-reports/attendance", element: <Attantence_report /> },
-  { path: "/admin-reports/income", element: <Income /> },
-  { path: "/admin-crm/data-entry", element: <Data_enty /> },
-  { path: "/admin-salary/total", element: <Total_salary /> },
-  { path: "/admin-salary/due", element: <Due_salary /> },
-  { path: "/admin-absence", element: <Student_absence /> },
   { path: "/campus", element: <Campus /> },
-  { path: "/admin-exam/grad", element: <Admin_exam_grad /> },
-
-  {
-    path: "/admin-dashboard/notification",
-    element: <Admin_notification />,
-  },
-
-  {
-    path: "/admin-batch-course/course-make",
-    element: <Teacher_overview />,
-  },
-  {
-    path: "/admin-dashboard/new-admission",
-    element: <New_notification />,
-  },
-  {
-    path: "/admin-dashboard/payment-overview",
-    element: <Payment_overview />,
-  },
-  {
-    path: "/admin-dashboard/new-admission",
-    element: <New_admission />,
-  },
-
   {
     path: "/login",
     element: <Login />,
@@ -534,7 +472,6 @@ export const router = createBrowserRouter([
     path: "/student-login",
     element: <StudentLogin />,
   },
-
   {
     path: "/admin-login",
     element: <AdminLogin />,
@@ -556,17 +493,6 @@ export const router = createBrowserRouter([
     element: <Student_support />,
   },
   {
-    path: "/admin-notification",
-    element: <Admin_notification />,
-  },
-
-  // ... Routes এর ভেতরে
-  {
-    path: "/teacher-login",
-    element: <TeacherLogin />,
-  },
-  // ✅ এই ৪টি রাউটের জন্যই শুধু TeacherDashboard থাকবে
-  {
     path: "/teacher-dashboard",
     element: <TeacherDashboard />,
   },
@@ -582,8 +508,6 @@ export const router = createBrowserRouter([
     path: "/teacher-payment",
     element: <TeacherDashboard />,
   },
-
-  // student dashboard routes
   {
     path: "/student-attendance/AQD-101",
     element: <Student_attendance></Student_attendance>,
@@ -596,7 +520,6 @@ export const router = createBrowserRouter([
     path: "/campus",
     element: <Campus></Campus>,
   },
-
   {
     path: "/campus-dashboard",
     element: <Campus_dashboard></Campus_dashboard>,
@@ -610,14 +533,6 @@ export const router = createBrowserRouter([
     element: <Student_exam></Student_exam>,
   },
   {
-    path: "/admin-reports",
-    element: <Report></Report>,
-  },
-
-  // ==========================================
-  // ৩. স্টুডেন্ট ড্যাশবোর্ড (প্রাইভেট)
-  // ==========================================
-  {
     path: "/student-dashboard",
     element: (
       <PrivateRoute role="student">
@@ -625,33 +540,6 @@ export const router = createBrowserRouter([
       </PrivateRoute>
     ),
   },
-
-  // ==========================================
-  // ৪. টিচার ড্যাশবোর্ড (প্রাইভেট)
-  // ==========================================
-  {
-    path: "/teacher-dashboard",
-    element: (
-      <PrivateRoute role="teacher">
-        <TeacherDashboard />
-      </PrivateRoute>
-    ),
-  },
-
-  // ==========================================
-  // ৫. অ্যাডমিন ড্যাশবোর্ড (প্রাইভেট)
-  // ==========================================
-  // ৫. অ্যাডমিন ড্যাশবোর্ড (প্রাইভেট)
-  {
-    path: "/admin-dashboard",
-    element: (
-      <PrivateRoute role="admin">
-        {" "}
-        <AdminDashboard />
-      </PrivateRoute>
-    ),
-  },
-
   {
     path: "/manager-login",
     element: <ManagerLogin />,
@@ -668,10 +556,6 @@ export const router = createBrowserRouter([
     path: "/chairman-dashboard",
     element: <Chairman_dashboard></Chairman_dashboard>,
   },
-
-  // ==========================================
-  // ৬. সাব-ড্যাশবোর্ড পেজ (Student)
-  // ==========================================
   {
     path: "/dashboard/my-courses",
     element: (
@@ -712,19 +596,6 @@ export const router = createBrowserRouter([
       </PrivateRoute>
     ),
   },
-
-  // Department dashboard
-  {
-    path: "/admin-dashboard/basic-tazweed",
-    element: <BasicTazweed />,
-  },
-  {
-    path: "/admin-dashboard/najera-batch",
-    element: <NajeraBatch />,
-  },
-  // ==========================================
-  // ৭. সাব-ড্যাশবোর্ড পেজ (Teacher)
-  // ==========================================
   {
     path: "/dashboard/teacher-courses",
     element: (
@@ -765,54 +636,10 @@ export const router = createBrowserRouter([
       </PrivateRoute>
     ),
   },
-
-  // ==========================================
-  // ৮. সাব-ড্যাশবোর্ড পেজ (Admin)
-  // ==========================================
-  {
-    path: "/dashboard/users",
-    element: (
-      <PrivateRoute>
-        <UsersManagement />
-      </PrivateRoute>
-    ),
-  },
-  {
-    path: "/dashboard/courses",
-    element: (
-      <PrivateRoute>
-        <CoursesManagement />
-      </PrivateRoute>
-    ),
-  },
-  {
-    path: "/dashboard/teachers",
-    element: (
-      <PrivateRoute>
-        <TeachersManagement />
-      </PrivateRoute>
-    ),
-  },
-  {
-    path: "/dashboard/reports",
-    element: (
-      <PrivateRoute>
-        <Reports />
-      </PrivateRoute>
-    ),
-  },
-
-  // ==========================================
-  // ৯. আনঅথরাইজড পেজ
-  // ==========================================
   {
     path: "/unauthorized",
     element: <Unauthorized />,
   },
-
-  // ==========================================
-  // ১০. SSLCommerz পেমেন্ট রাউটসমূহ
-  // ==========================================
   {
     path: "/payment/success",
     element: <PaymentStatus />,
@@ -825,6 +652,110 @@ export const router = createBrowserRouter([
     path: "/payment/cancel",
     element: <PaymentStatus />,
   },
+
+  // ===== কর্মী =====
+  { path: "/employee-login", element: <Employee_login /> },
+  {
+    path: "/employee-dashboard",
+    element: (
+      <PrivateRoute role="employee">
+        <Employee_dashboard />
+      </PrivateRoute>
+    ),
+  },
+
+  // ===== শুধু admin =====
+  {
+    element: (
+      <PrivateRoute role="admin">
+        <Outlet />
+      </PrivateRoute>
+    ),
+    children: [
+      { path: "/admin-profile", element: <Admin_profile /> },
+      { path: "/admin-dashboard/department", element: <Department /> },
+      { path: "/admin-dashboard/today-class", element: <Today_class /> },
+      { path: "/admin-students/add", element: <Add_student /> },
+      { path: "/admin-students/batch", element: <Student_batch /> },
+      { path: "/admin-students/profile", element: <Adminstudent_profile /> },
+      { path: "/admin-students/admission", element: <Student_admission /> },
+      { path: "/admin-teachers/assign", element: <Teacher_assign /> },
+      { path: "/admin-teachers/schedule", element: <Class_shedule /> },
+      { path: "/admin-teachers/attendance", element: <Teacher_attence /> },
+      { path: "/admin-teachers/overview", element: <Teacher_overview /> },
+      { path: "/admin-batch-course/batch-make", element: <Batch_make /> },
+      { path: "/admin-batch-course/syllabus", element: <Syllabus /> },
+      { path: "/admin-batch-course/clear-routine", element: <Clear_routing /> },
+      { path: "/admin-finance/admin-fee", element: <Admin_fee /> },
+      { path: "/admin-finance/monthly-fee", element: <Monthly_fee /> },
+      { path: "/admin-finance/invoice", element: <Invoice /> },
+      { path: "/admin-finance/report", element: <Report /> },
+      { path: "/admin-exam/make", element: <Exam_make /> },
+      { path: "/admin-exam/result", element: <Result_publish /> },
+      { path: "/admin-exam/certificate", element: <Certificate_permission /> },
+      { path: "/admin-reports/admission", element: <Admission_report /> },
+      { path: "/admin-reports/attendance", element: <Attantence_report /> },
+      { path: "/admin-reports/income", element: <Income /> },
+      { path: "/admin-crm/data-entry", element: <Data_enty /> },
+      { path: "/admin-salary/total", element: <Total_salary /> },
+      { path: "/admin-salary/due", element: <Due_salary /> },
+      { path: "/admin-absence", element: <Student_absence /> },
+      { path: "/admin-exam/grad", element: <Admin_exam_grad /> },
+      {
+        path: "/admin-dashboard/notification",
+        element: <Admin_notification />,
+      },
+      {
+        path: "/admin-batch-course/course-make",
+        element: <Teacher_overview />,
+      },
+      {
+        path: "/admin-dashboard/new-admission",
+        element: <New_notification />,
+      },
+      {
+        path: "/admin-dashboard/payment-overview",
+        element: <Payment_overview />,
+      },
+      {
+        path: "/admin-notification",
+        element: <Admin_notification />,
+      },
+      {
+        path: "/admin-reports",
+        element: <Report></Report>,
+      },
+      {
+        path: "/admin-dashboard",
+        element: <AdminDashboard />,
+      },
+      {
+        path: "/admin-dashboard/basic-tazweed",
+        element: <BasicTazweed />,
+      },
+      {
+        path: "/admin-dashboard/najera-batch",
+        element: <NajeraBatch />,
+      },
+      {
+        path: "/dashboard/users",
+        element: <UsersManagement />,
+      },
+      {
+        path: "/dashboard/courses",
+        element: <CoursesManagement />,
+      },
+      {
+        path: "/dashboard/teachers",
+        element: <TeachersManagement />,
+      },
+      {
+        path: "/dashboard/reports",
+        element: <Reports />,
+      },
+    ],
+  },
+
   {
     path: "*",
     element: <RootLayouts />,
