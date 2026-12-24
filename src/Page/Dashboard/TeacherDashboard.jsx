@@ -26,7 +26,7 @@ import { MdVerified } from "react-icons/md";
 const API_BASE =
   import.meta.env?.VITE_API_URL ||
   (typeof window !== "undefined" && window.location.hostname === "localhost"
-    ? "http://localhost:5010"
+    ? "https://api.tarbiyahonline.com"
     : "https://api.tarbiyahonline.com");
 
 /* ============================================================
@@ -73,7 +73,7 @@ const KPI_LABELS = {
 
 /* ============================================================
    MAIN DASHBOARD
-   ============================================================ */
+   ========================================================== */
 const TeacherDashboard = () => {
   const { user, logOut } = useAuth();
   const navigate = useNavigate();
