@@ -5665,5 +5665,99 @@ const PayrollNewForm = ({
     </div>
   );
 };
+function EmployeeUpdates() {
+  const [data, setData] = useState({});
+  const [type, setType] = useState("attendance");
+  const [error, setError] = useState("");
+
+  const load = useCallback(
+    () =>
+      api("/employee-activity")
+        .then((d) => {
+          setData(d);
+          setError("");
+        })
+        .catch((e) => setError(e.message)),
+    [],
+  );
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const decide = (id, status) =>
+    api(`/employee-activity/${type}/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    })
+      .then(load)
+      .catch((e) => setError(e.message));
+
+  const { fields = [], items = [] } = data[type] || {};
+
+  return (
+    <div className="space-y-3">
+      <select
+        value={type}
+        onChange={(e) => setType(e.target.value)}
+        className={inputCls}
+      >
+        {[
+          ["attendance", "হাজিরা"],
+          ["leaves", "ছুটির আবেদন"],
+          ["corrections", "হাজিরা সংশোধন"],
+          ["reports", "দৈনিক রিপোর্ট"],
+          ["requests", "অগ্রিম ও খরচ"],
+          ["messages", "বার্তা"],
+          ["tasks", "টাস্ক"],
+          ["documents", "ডকুমেন্ট"],
+          ["profiles", "প্রোফাইল"],
+        ].map(([key, label]) => (
+          <option key={key} value={key}>
+            {label} ({data[key]?.items.length || 0})
+          </option>
+        ))}
+      </select>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      {items.length === 0 && (
+        <p className="text-sm text-gray-500">কোনো তথ্য নেই।</p>
+      )}
+      {items.map((x) => (
+        <div
+          key={x._id}
+          className="bg-white border border-gray-200 rounded-xl p-4 text-sm"
+        >
+          <p className="font-bold text-[#004d5a]">{x.name}</p>
+          {fields.map(
+            (f) =>
+              x[f] !== undefined &&
+              x[f] !== "" && (
+                <p key={f} className="break-words">
+                  <span className="text-gray-500">{f}:</span> {String(x[f])}
+                </p>
+              ),
+          )}
+          {["leaves", "requests"].includes(type) && x.status === "Pending" && (
+            <div className="mt-2 flex gap-4 font-semibold">
+              <button
+                onClick={() => decide(x._id, "Approved")}
+                className="text-green-700"
+              >
+                অনুমোদন
+              </button>
+              <button
+                onClick={() => decide(x._id, "Rejected")}
+                className="text-red-600"
+              >
+                বাতিল
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default ManagerDashboard;
