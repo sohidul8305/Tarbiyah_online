@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import Navbar from "../../Components/Navbar/Navbar";
 import Footer from "../../Components/Navbar/Footer/Footer";
 import { useLanguage } from "../../context/useLanguage";
@@ -24,10 +24,7 @@ const text = {
   hide: { en: "Hide", bn: "লুকান" },
   login: { en: "Log In", bn: "লগইন" },
   wait: { en: "Please wait...", bn: "অপেক্ষা করুন..." },
-  help: {
-    en: "Forgot your password? Please contact the admin.",
-    bn: "পাসওয়ার্ড ভুলে গেছেন? অ্যাডমিনের সাথে যোগাযোগ করুন।",
-  },
+  forgot: { en: "Forgot password?", bn: "পাসওয়ার্ড ভুলে গেছেন?" },
   wrong: {
     en: "Incorrect email or password",
     bn: "ইমেইল বা পাসওয়ার্ড ঠিক নেই",
@@ -150,6 +147,15 @@ const Employee_login = () => {
               </p>
             )}
 
+            <div className="text-right">
+              <Link
+                to="/employee-forgot-password"
+                className="text-sm font-semibold text-[#006b7a] hover:underline"
+              >
+                {t(text.forgot)}
+              </Link>
+            </div>
+
             <button
               type="submit"
               disabled={busy}
@@ -157,8 +163,6 @@ const Employee_login = () => {
             >
               {t(busy ? text.wait : text.login)}
             </button>
-
-            <p className="text-center text-xs text-gray-500">{t(text.help)}</p>
           </form>
         </div>
       </main>

@@ -192,6 +192,7 @@ import Chairman_login from "../Page/Chairman_login/Chairman_login";
 import Chairman_dashboard from "../Page/Chairman_dashboard/Chairman_dashboard";
 import Complaint_box from "../Page/Complaint_box/Complaint_box";
 import Employee_login from "../Page/Employee/Employee_login";
+import EmployeeForgotPassword from "../Page/EmployeeForgotPassword/EmployeeForgotPassword ";
 
 // Course_kids_tajweed_enrollbnagla.jsx;
 //
@@ -655,6 +656,7 @@ export const router = createBrowserRouter([
 
   // ===== কর্মী =====
   { path: "/employee-login", element: <Employee_login /> },
+  { path: "/employee-forgot-password", element: <EmployeeForgotPassword /> },
   {
     path: "/employee-dashboard",
     element: (
