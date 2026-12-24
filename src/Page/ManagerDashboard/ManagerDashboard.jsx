@@ -190,6 +190,7 @@ const MENU = [
   { key: "manager", label: "Profile" },
   { key: "overview", label: "Overview" },
   { key: "students", label: "Students" },
+  { key: "employee-updates", label: "Employee Updates" },
   { key: "teachers", label: "Teachers" },
   { key: "batches", label: "Batches & Courses" },
   { key: "appointments", label: "Appointments" },
@@ -4251,7 +4252,6 @@ const ManagerDashboard = () => {
               />
             )}
           </div>
-
           {/* OVERVIEW */}
           {tab === "overview" && (
             <div className="space-y-6">
@@ -4347,7 +4347,6 @@ const ManagerDashboard = () => {
               </div>
             </div>
           )}
-
           {/* PROFILE */}
           {tab === "manager" && (
             <ProfileSection
@@ -4359,7 +4358,6 @@ const ManagerDashboard = () => {
               saving={saving}
             />
           )}
-
           {/* STUDENTS */}
           {tab === "students" && (
             <div className="space-y-4">
@@ -4440,7 +4438,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* TEACHERS */}
           {tab === "teachers" && (
             <div className="space-y-4">
@@ -4507,7 +4504,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* BATCHES */}
           {tab === "batches" && (
             <div className="space-y-4">
@@ -4570,7 +4566,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* STAFF DIRECTORY */}
           {tab === "staff" && (
             <StaffDirectoryTab
@@ -4590,7 +4585,6 @@ const ManagerDashboard = () => {
               deleteStaff={deleteStaff}
             />
           )}
-
           {/* COMPLAINTS — main feature */}
           {tab === "complaints" && (
             <ComplaintsTab
@@ -4601,7 +4595,6 @@ const ManagerDashboard = () => {
               onDelete={deleteComplaint}
             />
           )}
-
           {/* APPOINTMENTS */}
           {tab === "appointments" && (
             <AppointmentsTab
@@ -4615,7 +4608,6 @@ const ManagerDashboard = () => {
               onStatusChange={changeAppointmentStatus}
             />
           )}
-
           {/* LEAVES */}
           {tab === "leaves" && (
             <div className="space-y-4">
@@ -4679,7 +4671,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* PERFORMANCE */}
           {tab === "performance" && (
             <div className="space-y-4">
@@ -4751,7 +4742,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* RECRUITMENT */}
           {tab === "recruitment" && (
             <div className="space-y-6">
@@ -4851,7 +4841,6 @@ const ManagerDashboard = () => {
               </div>
             </div>
           )}
-
           {/* TRAINING */}
           {tab === "training" && (
             <div className="space-y-4">
@@ -4911,7 +4900,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* DOCUMENTS */}
           {tab === "documents" && (
             <div className="space-y-4">
@@ -4965,7 +4953,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* ANNOUNCEMENTS */}
           {tab === "announcements" && (
             <div className="space-y-4">
@@ -5029,7 +5016,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* PAYROLL */}
           {tab === "payroll" && (
             <div className="space-y-4">
@@ -5101,7 +5087,6 @@ const ManagerDashboard = () => {
               )}
             </div>
           )}
-
           {/* SETTINGS */}
           {tab === "settings" && (
             <SettingsPanel
@@ -5110,7 +5095,6 @@ const ManagerDashboard = () => {
               saving={saving}
             />
           )}
-
           {/* Placeholder tabs */}
           {["attendance", "finance", "history", "reports"].includes(tab) && (
             <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
@@ -5123,6 +5107,7 @@ const ManagerDashboard = () => {
               </p>
             </div>
           )}
+          {tab === "employee-updates" && <EmployeeUpdates />} {/* ← এটা নতুন */}
         </main>
       </div>
 

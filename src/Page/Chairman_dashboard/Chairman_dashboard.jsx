@@ -191,6 +191,7 @@ const MENU = [
   { key: "chairman", label: "Profile" },
   { key: "overview", label: "Overview" },
   { key: "students", label: "Students" },
+  { key: "employee-updates", label: "Employee Updates" },
   { key: "teachers", label: "Teachers" },
   { key: "batches", label: "Batches & Courses" },
   { key: "appointments", label: "Appointments" },
@@ -3998,7 +3999,6 @@ const ChairmanDashboard = () => {
             </div>
           )}
           {loading && <p className="text-gray-500 text-sm">Loading...</p>}
-
           {/* ===== OVERVIEW ===== */}
           {tab === "overview" && !loading && (
             <>
@@ -4079,7 +4079,6 @@ const ChairmanDashboard = () => {
               </div>
             </>
           )}
-
           {/* ===== STUDENTS ===== */}
           {tab === "students" && (
             <div className="space-y-4">
@@ -4296,7 +4295,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== TEACHERS ===== */}
           {tab === "teachers" && (
             <div className="space-y-4">
@@ -4378,7 +4376,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== BATCHES ===== */}
           {tab === "batches" && (
             <div className="space-y-4">
@@ -4474,7 +4471,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== APPOINTMENTS ===== */}
           {tab === "appointments" && (
             <div className="space-y-4">
@@ -4620,7 +4616,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== ATTENDANCE ===== */}
           {tab === "attendance" && (
             <div className="space-y-4">
@@ -4782,7 +4777,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== LEAVES ===== */}
           {tab === "leaves" && (
             <div className="space-y-4">
@@ -4909,7 +4903,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== PERFORMANCE ===== */}
           {tab === "performance" && (
             <div className="space-y-4">
@@ -4988,7 +4981,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== RECRUITMENT ===== */}
           {tab === "recruitment" && (
             <div className="space-y-4">
@@ -5144,7 +5136,6 @@ const ChairmanDashboard = () => {
               )}
             </div>
           )}
-
           {/* ===== TRAINING ===== */}
           {tab === "training" && (
             <div className="space-y-4">
@@ -5208,7 +5199,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== DOCUMENTS ===== */}
           {tab === "documents" && (
             <div className="space-y-4">
@@ -5290,7 +5280,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== ANNOUNCEMENTS ===== */}
           {tab === "announcements" && (
             <div className="space-y-4">
@@ -5372,7 +5361,6 @@ const ChairmanDashboard = () => {
               </div>
             </div>
           )}
-
           {/* ===== NOTIFICATIONS ===== */}
           {tab === "notifications" && (
             <div className="space-y-4">
@@ -5408,7 +5396,6 @@ const ChairmanDashboard = () => {
               )}
             </div>
           )}
-
           {/* ===== FINANCE ===== */}
           {tab === "finance" && (
             <div className="space-y-4">
@@ -5467,7 +5454,6 @@ const ChairmanDashboard = () => {
               )}
             </div>
           )}
-
           {/* ===== STAFF ===== */}
           {tab === "staff" && (
             <div className="space-y-4">
@@ -5754,7 +5740,6 @@ const ChairmanDashboard = () => {
               )}
             </div>
           )}
-
           {/* ===== PAYROLL ===== */}
           {tab === "payroll" && (
             <div className="space-y-5">
@@ -5896,7 +5881,6 @@ const ChairmanDashboard = () => {
               )}
             </div>
           )}
-
           {/* ===== HISTORY ===== */}
           {tab === "history" && (
             <div className="space-y-4">
@@ -5951,7 +5935,6 @@ const ChairmanDashboard = () => {
               )}
             </div>
           )}
-
           {/* ===== REPORTS ===== */}
           {tab === "reports" && (
             <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
@@ -5989,7 +5972,6 @@ const ChairmanDashboard = () => {
               </table>
             </div>
           )}
-
           {tab === "settings" && (
             <SettingsPanel
               settings={settings}
@@ -6007,6 +5989,7 @@ const ChairmanDashboard = () => {
               saving={saving}
             />
           )}
+          {tab === "employee-updates" && <EmployeeUpdates />} {/* ← এটা নতুন */}
         </main>
       </div>
 

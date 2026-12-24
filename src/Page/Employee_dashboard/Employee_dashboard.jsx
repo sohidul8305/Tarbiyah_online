@@ -1509,7 +1509,8 @@ function OverviewTab({
             {greeting.bn}, {employee.name?.split(" ")[0]}!
           </h1>
           <p className="text-teal-100 text-sm">
-            {employee.designation} • {employee.department || "Tarbiyah Online"}
+            {employee.designation} •{" "}
+            {employee.department || "Tarbiyah Online Madrasha"}
           </p>
         </div>
       </div>
