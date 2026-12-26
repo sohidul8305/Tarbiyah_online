@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
 
 const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
 const BN = {
@@ -50,6 +51,7 @@ export default function DutyBoard({ api }) {
   const [edit, setEdit] = useState(null); // schedule editor
   const [att, setAtt] = useState(null); // attendance time editor
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
   const [, tick] = useState(0);
 
   const load = useCallback(async () => {
@@ -178,8 +180,10 @@ export default function DutyBoard({ api }) {
         !window.confirm(`${rows.length} জনের শিডিউল বদলে যাবে। চালিয়ে যাবেন?`)
       )
         return;
+      setNote("");
       for (const r of rows)
         if (!(await send(`/duty/schedule/${r.id}`, "PUT", r))) return;
+      setNote(`${bn(rows.length)} জন স্টাফের তথ্য ফিরে এসেছে।`);
     } catch (e) {
       setError(e.message);
     }
@@ -206,13 +210,34 @@ export default function DutyBoard({ api }) {
       );
     return (
       <span className="px-3 py-2 rounded-lg bg-[#2457a8] text-white text-sm text-center">
-        {r.checkOut ? `চলে গেছেন ${r.checkOut}` : `✓ উপস্থিত ${r.checkIn}`}
+        {r.checkOut ? `চলে গেছেন ${r.checkOut}` : `✓ উপস্থিত`}
       </span>
     );
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-3 mb-8">
+    <div
+      className="max-w-4xl mx-auto space-y-3 mb-8 p-3 sm:p-4 rounded-2xl bg-[#f4f5fb]"
+      style={{ fontFamily: "'Hind Siliguri', sans-serif" }}
+    >
+      <div className="flex items-center gap-4 bg-white rounded-2xl border-b-4 border-[#b01e28] px-5 py-4">
+        <img src={logo} alt="" className="h-20 w-auto" />
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#211f6b]">
+            তারবিয়াহ অনলাইন মাদ্রাসা
+          </h2>
+          <p className="text-gray-600">
+            {bd.toLocaleDateString("bn-BD", {
+              weekday: "long",
+              timeZone: "UTC",
+            })}
+            , {t12(bd.toISOString().slice(11, 16))} (ঢাকা)
+          </p>
+        </div>
+      </div>
+      <p className="text-sm text-gray-600">
+        তথ্য সার্ভারে সেভ হয়। নিয়মিত ব্যাকআপ নিন।
+      </p>
       {error && (
         <p className="text-sm text-red-700 bg-red-50 p-3 rounded-lg">{error}</p>
       )}
@@ -231,16 +256,25 @@ export default function DutyBoard({ api }) {
           <div>
             <Name id={s.employeeDbId} />
             <p className="text-sm text-gray-600">
-              {t12(s.time)} – {t12(s.endTime)}, শেষ হতে {dur(s.left)}
+              {t12(s.time)} – {t12(s.endTime)} · শেষ হতে {dur(s.left)}
             </p>
           </div>
           {badge(s.employeeDbId)}
         </div>
       ))}
 
-      <h3 className="font-bold text-lg pt-3">আজকের হাজিরা</h3>
-      {!attendance.length && (
-        <p className="text-sm text-gray-500">আজ এখনো কেউ হাজিরা দেননি।</p>
+      <h3 className="font-bold text-lg pt-3">পরবর্তী ডিউটি</h3>
+      {upcoming.slice(0, 5).map((s) => (
+        <div key={s._id} className={`${box} border-l-4 !border-l-[#b01e28]`}>
+          <Name id={s.employeeDbId} />
+          <p className="text-sm text-gray-600">
+            {t12(s.time)} – {t12(s.endTime)} · {dur(s.wait)} পর শুরু
+          </p>
+        </div>
+      ))}
+
+      {attendance.length > 0 && (
+        <h3 className="font-bold text-lg pt-3">আজকের হাজিরা</h3>
       )}
       {attendance.map((a) => (
         <div
@@ -308,18 +342,12 @@ export default function DutyBoard({ api }) {
         </div>
       ))}
 
-      <h3 className="font-bold text-lg pt-3">পরবর্তী ডিউটি</h3>
-      {upcoming.slice(0, 5).map((s) => (
-        <div key={s._id} className={`${box} border-l-4 !border-l-[#b01e28]`}>
-          <Name id={s.employeeDbId} />
-          <p className="text-sm text-gray-600">
-            {t12(s.time)} – {t12(s.endTime)}, {dur(s.wait)} পর শুরু
-          </p>
-        </div>
-      ))}
-
       <h3 className="font-bold text-lg pt-3">ডেটা ব্যাকআপ</h3>
       <div className={`${box} flex flex-wrap gap-2`}>
+        <p className="w-full text-sm text-gray-600">
+          নতুন তথ্য যোগ বা পরিবর্তনের পর ব্যাকআপ নিন। ফাইলটি Google Drive-এ
+          রাখুন।
+        </p>
         <button className={primary} onClick={backup}>
           ব্যাকআপ ডাউনলোড
         </button>
@@ -335,6 +363,7 @@ export default function DutyBoard({ api }) {
             }}
           />
         </label>
+        {note && <p className="w-full text-sm text-gray-600">{note}</p>}
       </div>
 
       <div className="flex justify-between items-center gap-2 pt-3">
