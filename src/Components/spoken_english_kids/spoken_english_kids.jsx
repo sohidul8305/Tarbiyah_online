@@ -4,6 +4,7 @@ import SpokenEnglishImg from "../../image/spokingenglish.png";
 import SpokenThumbImg from "../../image/Spoking Thumb.png";
 import Footer from "../Navbar/Footer/Footer";
 import Navbar from "../Navbar/Navbar";
+import AvatorImg from "../../image/arartor.png";
 
 // Swiper and required modules
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -27,7 +28,7 @@ import {
   FaUserTie,
 } from "react-icons/fa";
 
-// =====================================================
+// ===================================================
 // ✏️ কোর্সের তথ্য: এখানে বসালেই পেজে দেখাবে
 // ফাঁকা ("") রাখলে "শীঘ্রই জানানো হবে" দেখাবে বা অংশটি লুকানো থাকবে
 // =====================================================
@@ -52,7 +53,7 @@ const instructors = [
     name: "Shams Maroof",
     title: { en: "Teacher", bn: "শিক্ষক" },
     subtitle: "TESOL-Certified (Global Language Center, UK), IELTS Score: 7.5",
-    image: "", // ছবি থাকলে import করে এখানে দিন
+    image: AvatorImg,
   },
 ];
 
@@ -590,7 +591,7 @@ const SpokenEnglishKids = () => {
                 </div>
 
                 {/* Course Title */}
-                <h1 className="text-2xl font-bold text-[#007a91] mb-1">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#007a91] mb-1">
                   {t({
                     en: "Tarbiyah: Kids Islamic English Program",
                     bn: "তারবিয়াহ: শিশুদের ইসলামিক ইংরেজি শিক্ষা কার্যক্রম",
@@ -890,10 +891,10 @@ const SpokenEnglishKids = () => {
               </div>
 
               {/* 2. Student & Parent Experiences */}
-              <div className="bg-white rounded-3xl p-8 shadow-sm">
+              <div className="bg-white rounded-3xl p-4 sm:p-8 shadow-sm">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-1 h-8 bg-yellow-500 rounded-full"></div>
-                  <h2 className="text-2xl font-bold text-[#00ADD2]">
+                  <h2 className="text-xl sm:text-2xl font-bold text-[#00ADD2]">
                     {t({
                       en: "Student & Parent Experiences",
                       bn: "শিক্ষার্থী ও অভিভাবকদের অভিজ্ঞতা",
@@ -919,7 +920,7 @@ const SpokenEnglishKids = () => {
                   pagination={{ clickable: true, dynamicBullets: true }}
                   breakpoints={{
                     640: { slidesPerView: 2 },
-                    1024: { slidesPerView: 3 },
+                    1280: { slidesPerView: 3 },
                   }}
                   className="testimonial-swiper"
                 >
@@ -962,10 +963,10 @@ const SpokenEnglishKids = () => {
               </div>
 
               {/* 3. Video Gallery */}
-              <div className="bg-white rounded-3xl p-8 shadow-sm">
+              <div className="bg-white rounded-3xl p-4 sm:p-8 shadow-sm">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-1 h-8 bg-yellow-500 rounded-full"></div>
-                  <h2 className="text-2xl font-bold text-[#00ADD2]">
+                  <h2 className="text-xl sm:text-2xl font-bold text-[#00ADD2]">
                     {t({ en: "Video Gallery", bn: "ভিডিও গ্যালারি" })}
                   </h2>
                 </div>
@@ -975,7 +976,7 @@ const SpokenEnglishKids = () => {
                     bn: "তারবিয়াহর অন্যান্য প্রোগ্রামের ভিডিও",
                   })}
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                   {videoGallery.map((video) => (
                     <a
                       key={video.id}
@@ -1042,7 +1043,7 @@ const SpokenEnglishKids = () => {
             </div>
 
             {/* Right Sidebar */}
-            <div className="space-y-4">
+            <div className="space-y-4 w-full max-w-md mx-auto lg:max-w-none min-w-0">
               {/* Video Thumbnail */}
               <a
                 href={VIDEO_LINK || undefined}
