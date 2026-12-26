@@ -654,7 +654,7 @@ export const router = createBrowserRouter([
     element: <PaymentStatus />,
   },
 
-  // ===== কর্মী =====
+  // ===== কর্মী ====
   { path: "/employee-login", element: <Employee_login /> },
   { path: "/employee-forgot-password", element: <EmployeeForgotPassword /> },
   {
