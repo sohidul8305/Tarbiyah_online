@@ -39,20 +39,22 @@ const SEATS = ""; // যেমন: "২০"
 const PHONE = ""; // যেমন: "+8801XXXXXXXXX"
 const ENROLL_LINK = ""; // ভর্তি ফর্মের পুরো লিংক (https://...)
 const ENROLLED = ""; // যেমন: "25"
-const LAST_UPDATED = "22/12/2026";
+const LAST_UPDATED = "26/12/2026";
 const PROSPECTUS_LINK =
   "https://drive.google.com/file/d/1XJe7hryxzBOhUXd8g7mjvqRpEtroyfs6/view?usp=sharing";
 const VIDEO_LINK = ""; // কোর্স পরিচিতি ভিডিও
 
 // এই কোর্সের আসল তথ্য থাকলে যোগ করুন, তখন সেকশন নিজে থেকেই দেখাবে
-// image ফাঁকা থাকলে আইকন দেখাবে; আসল শিক্ষকের তথ্য দিয়ে বদলে দিন
-const instructors = [1, 2, 3].map((id) => ({
-  id,
-  name: "", // শিক্ষকের নাম
-  title: "", // পদবি
-  subtitle: "", // বিভাগ / যোগ্যতা
-  image: "",
-}));
+// image ফাঁকা থাকলে আইকন দেখাবে
+const instructors = [
+  {
+    id: 1,
+    name: "Shams Maroof",
+    title: { en: "Teacher", bn: "শিক্ষক" },
+    subtitle: "TESOL-Certified (Global Language Center, UK), IELTS Score: 7.5",
+    image: "", // ছবি থাকলে import করে এখানে দিন
+  },
+];
 
 // --- Language Hook ---
 const useLanguage = () => {
@@ -517,6 +519,20 @@ const SpokenEnglishKids = () => {
     },
   ];
 
+  const handleShare = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: document.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        alert(t({ en: "Link copied!", bn: "লিংক কপি হয়েছে!" }));
+      }
+    } catch {
+      // ব্যবহারকারী শেয়ার বাতিল করলে কিছু করার দরকার নেই
+    }
+  };
+
   const tabClass = (tab) =>
     `flex items-center gap-2 px-1 py-3 border-b-2 transition-all ${
       activeTab === tab
@@ -556,7 +572,10 @@ const SpokenEnglishKids = () => {
 
                 {/* Share & Wishlist */}
                 <div className="flex items-center gap-4 py-3">
-                  <button className="flex items-center gap-2 text-gray-600 hover:text-[#002b2b] transition-colors">
+                  <button
+                    onClick={handleShare}
+                    className="flex items-center gap-2 text-gray-600 hover:text-[#002b2b] transition-colors"
+                  >
                     <FaShare className="text-lg" />
                     <span className="font-medium">
                       {t({ en: "Share", bn: "শেয়ার" })}
@@ -573,8 +592,8 @@ const SpokenEnglishKids = () => {
                 {/* Course Title */}
                 <h1 className="text-2xl font-bold text-[#007a91] mb-1">
                   {t({
-                    en: "TARBIYAH: SPOKEN ENGLISH FOR KIDS",
-                    bn: "তারবিয়াহ: Spoken English for Kids",
+                    en: "Tarbiyah: Kids Islamic English Program",
+                    bn: "তারবিয়াহ: শিশুদের ইসলামিক ইংরেজি শিক্ষা কার্যক্রম",
                   })}
                 </h1>
                 <p className="text-gray-600 mb-3">
@@ -626,8 +645,8 @@ const SpokenEnglishKids = () => {
                 </SectionHeading>
                 <p className="text-gray-700 leading-relaxed text-base sm:text-lg">
                   {t({
-                    en: "Spoken English for Kids is an eight-week foundation English course from Tarbiyah Online Madrasah for children aged 7–10. Children build basic skills in listening, speaking, reading and writing English, and get to know the six pillars of Iman, the five pillars of Islam, Sunnah manners and the stories of the Prophets in the Qur'an. Every English lesson carries an Islamic lesson, so children grow confident in English without losing their faith and manners. There is no fear here, because making mistakes is part of learning. There is no music or inappropriate content.",
-                    bn: "Spoken English for Kids হলো তারবিয়াহ অনলাইন মাদ্রাসার ৭–১০ বছর বয়সী শিশুদের জন্য আট সপ্তাহের একটি বুনিয়াদি ইংরেজি কোর্স। এই কোর্সে শিশু ইংরেজিতে শোনা, বলা, পড়া ও লেখার প্রাথমিক দক্ষতা অর্জন করবে। একই সঙ্গে ঈমানের ছয় স্তম্ভ, ইসলামের পাঁচ স্তম্ভ, সুন্নাহর আদব এবং কুরআনের নবীদের গল্পের সাথে পরিচিত হবে। প্রতিটি ইংরেজি পাঠের সঙ্গে একটি ইসলামি শিক্ষা যুক্ত থাকে, তাই শিশু ঈমান ও আদব না হারিয়েই ইংরেজিতে আত্মবিশ্বাসী হয়ে ওঠে। এখানে ভয় নেই, ভুল করা শেখারই অংশ। কোনো গান-বাজনা বা অনুপযুক্ত বিষয়বস্তু নেই।",
+                    en: "Tarbiyah Kids Islamic English Program is an eight-week foundation English course from Tarbiyah Online Madrasah for children aged 7–10. Children build basic skills in listening, speaking, reading and writing English, and get to know the six pillars of Iman, the five pillars of Islam, Sunnah manners and the stories of the Prophets in the Qur'an. Every English lesson carries an Islamic lesson, so children grow confident in English without losing their faith and manners. There is no fear here, because making mistakes is part of learning. There is no music or inappropriate content.",
+                    bn: "তারবিয়াহ শিশুদের ইসলামিক ইংরেজি শিক্ষা কার্যক্রম হলো তারবিয়াহ অনলাইন মাদ্রাসার ৭–১০ বছর বয়সী শিশুদের জন্য আট সপ্তাহের একটি বুনিয়াদি ইংরেজি কোর্স। এই কোর্সে শিশু ইংরেজিতে শোনা, বলা, পড়া ও লেখার প্রাথমিক দক্ষতা অর্জন করবে। একই সঙ্গে ঈমানের ছয় স্তম্ভ, ইসলামের পাঁচ স্তম্ভ, সুন্নাহর আদব এবং কুরআনের নবীদের গল্পের সাথে পরিচিত হবে। প্রতিটি ইংরেজি পাঠের সঙ্গে একটি ইসলামি শিক্ষা যুক্ত থাকে, তাই শিশু ঈমান ও আদব না হারিয়েই ইংরেজিতে আত্মবিশ্বাসী হয়ে ওঠে। এখানে ভয় নেই, ভুল করা শেখারই অংশ। কোনো গান-বাজনা বা অনুপযুক্ত বিষয়বস্তু নেই।",
                   })}
                 </p>
               </div>
@@ -847,8 +866,8 @@ const SpokenEnglishKids = () => {
                 <div className="text-center mb-10">
                   <h2 className="text-2xl md:text-4xl font-bold mb-3 text-[#00ADD2]">
                     {t({
-                      en: "Why Tarbiyah Spoken English for Kids?",
-                      bn: "কেন তারবিয়াহ Spoken English for Kids?",
+                      en: "Why Tarbiyah Kids Islamic English Program?",
+                      bn: "কেন তারবিয়াহ শিশুদের ইসলামিক ইংরেজি শিক্ষা কার্যক্রম?",
                     })}
                   </h2>
                   <div className="w-24 h-1 bg-yellow-400 mx-auto rounded-full"></div>
@@ -1107,16 +1126,15 @@ const SpokenEnglishKids = () => {
                           <FaUserTie className="text-xl" />
                         </div>
                       )}
-                      <div className="overflow-hidden">
-                        <h4 className="font-bold text-sm text-[#002b2b] truncate">
-                          {instructor.name ||
-                            t({ en: "Teacher Name", bn: "শিক্ষকের নাম" })}
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-sm text-[#002b2b]">
+                          {instructor.name}
                         </h4>
-                        <p className="text-xs text-gray-600 truncate">
-                          {instructor.title || tba}
+                        <p className="text-xs text-gray-600">
+                          {t(instructor.title)}
                         </p>
                         {instructor.subtitle && (
-                          <p className="text-[11px] text-gray-500 truncate">
+                          <p className="text-[11px] text-gray-500">
                             {instructor.subtitle}
                           </p>
                         )}
