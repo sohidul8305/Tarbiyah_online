@@ -666,7 +666,7 @@ export const router = createBrowserRouter([
     ),
   },
 
-  // ===== শুধু admin =====
+  // ===== শুধু admin ====
   {
     element: (
       <PrivateRoute role="admin">
