@@ -1,4 +1,10 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { useNavigate } from "react-router-dom";
 
 const API = import.meta.env.VITE_API_URL || "https://api.tarbiyahonline.com";
@@ -213,6 +219,7 @@ export default function Employee_dashboard() {
 
   // NEW: Edit states
   const [editAttendance, setEditAttendance] = useState(null);
+  const [editRecord, setEditRecord] = useState(null); // সরাসরি হাজিরা যোগ/এডিট
   const [editLeave, setEditLeave] = useState(null);
   const [editProfile, setEditProfile] = useState(false);
   const [passwordModal, setPasswordModal] = useState(false);
@@ -264,6 +271,7 @@ export default function Employee_dashboard() {
     [token, logout],
   );
 
+  const reloadSilently = useRef(null);
   const showToast = useCallback((msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3500);
@@ -302,6 +310,9 @@ export default function Employee_dashboard() {
     },
     [apiFetch],
   );
+
+  reloadSilently.current = () => loadAll(true);
+  const onDataChange = useCallback(() => reloadSilently.current?.(), []);
 
   useEffect(() => {
     if (!token) {
@@ -363,11 +374,59 @@ export default function Employee_dashboard() {
   };
 
   const handleCancelLeave = async (id) => {
-    if (!window.confirm("এই ছুটির আবেদন বাতিল করতে চান?")) return;
+    if (!window.confirm("এই ছুটির আবেদন মুছে ফেলতে চান?")) return;
     try {
       setActionLoading(true);
       await apiFetch(`/api/employee/leave/${id}`, { method: "DELETE" });
       showToast("🗑 ছুটির আবেদন বাতিল হয়েছে");
+      await loadAll(true);
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // ---------- Attendance add / edit / delete ----------
+  const handleSaveRecord = async (data) => {
+    try {
+      setActionLoading(true);
+      const id = editRecord._id;
+      await apiFetch(`/api/employee/attendance${id ? `/${id}` : ""}`, {
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify(data),
+      });
+      showToast("✅ হাজিরা সেভ হয়েছে");
+      setEditRecord(null);
+      await loadAll(true);
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDeleteRecord = async (id) => {
+    if (!window.confirm("এই হাজিরা মুছে ফেলবেন?")) return;
+    try {
+      setActionLoading(true);
+      await apiFetch(`/api/employee/attendance/${id}`, { method: "DELETE" });
+      showToast("🗑 হাজিরা মুছে ফেলা হয়েছে");
+      setEditRecord(null);
+      await loadAll(true);
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleImageDelete = async () => {
+    if (!window.confirm("প্রোফাইল ছবি মুছে ফেলবেন?")) return;
+    try {
+      setActionLoading(true);
+      await apiFetch("/api/employee/profile/image", { method: "DELETE" });
+      showToast("🗑 ছবি মুছে ফেলা হয়েছে");
       await loadAll(true);
     } catch (e) {
       showToast(e.message, "error");
@@ -646,8 +705,12 @@ export default function Employee_dashboard() {
 
             {tab === "attendance" && (
               <AttendanceTab
+                canEdit={employee.canEditRecords}
+                onAdd={() => setEditRecord({})}
+                onDelete={handleDeleteRecord}
                 history={history}
                 stats={stats}
+                todayAtt={todayAtt} // ✅ নতুন যোগ করুন
                 filteredHistory={filteredHistory}
                 historyFilter={historyFilter}
                 setHistoryFilter={setHistoryFilter}
@@ -658,7 +721,9 @@ export default function Employee_dashboard() {
                 actionLoading={actionLoading}
                 onCheckIn={handleCheckIn}
                 onCheckOut={handleCheckOut}
-                onEdit={setEditAttendance}
+                onEdit={
+                  employee.canEditRecords ? setEditRecord : setEditAttendance
+                }
                 statusColors={statusColors}
                 holidays={holidays}
               />
@@ -666,6 +731,7 @@ export default function Employee_dashboard() {
 
             {tab === "leave" && (
               <LeaveTab
+                canEdit={employee.canEditRecords}
                 leaves={leaves}
                 stats={stats}
                 leaveForm={leaveForm}
@@ -685,6 +751,7 @@ export default function Employee_dashboard() {
                 apiFetch={apiFetch}
                 showToast={showToast}
                 employeeName={employee.name}
+                onChange={onDataChange}
               />
             )}
             {tab === "documents" && (
@@ -708,6 +775,7 @@ export default function Employee_dashboard() {
                 onEdit={() => setEditProfile(true)}
                 onChangePassword={() => setPasswordModal(true)}
                 onImageUpload={handleImageUpload}
+                onImageDelete={handleImageDelete}
                 uploading={actionLoading}
               />
             )}
@@ -716,6 +784,22 @@ export default function Employee_dashboard() {
       </div>
 
       {/* ═════════ MODALS ═════════ */}
+      <Modal
+        isOpen={!!editRecord}
+        onClose={() => setEditRecord(null)}
+        title={editRecord?._id ? "✏️ হাজিরা এডিট" : "➕ নতুন হাজিরা"}
+      >
+        {editRecord && (
+          <AttendanceRecordForm
+            record={editRecord}
+            onSave={handleSaveRecord}
+            onDelete={handleDeleteRecord}
+            onCancel={() => setEditRecord(null)}
+            loading={actionLoading}
+          />
+        )}
+      </Modal>
+
       <Modal
         isOpen={!!editAttendance}
         onClose={() => setEditAttendance(null)}
@@ -909,6 +993,204 @@ function AttendanceEditForm({ record, onSave, onCancel, loading }) {
           {loading ? "পাঠানো হচ্ছে..." : "অনুরোধ পাঠান"}
         </button>
       </div>
+    </form>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// ATTENDANCE ADD / EDIT FORM (সরাসরি সেভ হয়)
+// ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
+// ATTENDANCE ADD / EDIT FORM (REDESIGNED)
+// ═══════════════════════════════════════════════════════════
+function AttendanceRecordForm({ record, onSave, onDelete, onCancel, loading }) {
+  const today = new Date().toLocaleDateString("en-CA");
+  const [form, setForm] = useState({
+    date: record.date || today,
+    status: record.status || "Present",
+    checkIn: to24Hour(record.checkIn) || "09:00",
+    checkOut: to24Hour(record.checkOut) || "",
+    notes: record.notes || "",
+  });
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  const handleStatusChange = (status) => {
+    setForm((prev) => ({
+      ...prev,
+      status,
+      ...(status === "Absent" || status === "Leave"
+        ? { checkIn: "", checkOut: "" }
+        : {}),
+    }));
+  };
+
+  // Auto-calculate working hours
+  const workingHours = useMemo(() => {
+    if (!form.checkIn || !form.checkOut) return 0;
+    const [ih, im] = form.checkIn.split(":").map(Number);
+    const [oh, om] = form.checkOut.split(":").map(Number);
+    if (isNaN(ih) || isNaN(oh)) return 0;
+    const diff = oh * 60 + om - (ih * 60 + im);
+    return diff > 0 ? Math.round((diff / 60) * 100) / 100 : 0;
+  }, [form.checkIn, form.checkOut]);
+
+  const statusOptions = [
+    { value: "Present", label: "উপস্থিত", icon: "✓", color: "emerald" },
+    { value: "Late", label: "দেরিতে", icon: "⏰", color: "amber" },
+    { value: "Absent", label: "অনুপস্থিত", icon: "✕", color: "red" },
+    { value: "Leave", label: "ছুটি", icon: "🏖", color: "blue" },
+  ];
+
+  const inpClass =
+    "w-full border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-2.5 bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500";
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(form);
+      }}
+      className="space-y-4"
+    >
+      {/* Status selector — visual buttons */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          অবস্থা
+        </label>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {statusOptions.map((opt) => {
+            const selected = form.status === opt.value;
+            const selectedClass = {
+              emerald:
+                "bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/30",
+              amber:
+                "bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/30",
+              red: "bg-red-500 text-white border-red-500 shadow-lg shadow-red-500/30",
+              blue: "bg-blue-500 text-white border-blue-500 shadow-lg shadow-blue-500/30",
+            }[opt.color];
+            const unselectedClass =
+              "border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:border-teal-400 hover:bg-teal-50/50 dark:hover:bg-teal-900/10";
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handleStatusChange(opt.value)}
+                className={`px-3 py-2.5 rounded-xl border-2 font-medium text-sm transition-all ${
+                  selected ? selectedClass : unselectedClass
+                }`}
+              >
+                <span className="mr-1">{opt.icon}</span>
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Date */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+          তারিখ *
+        </label>
+        <input
+          type="date"
+          value={form.date}
+          onChange={set("date")}
+          max={today}
+          className={inpClass}
+          required
+        />
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          ভবিষ্যতের তারিখ নির্বাচন করা যাবে না
+        </p>
+      </div>
+
+      {/* Check-in / Check-out — only when Present/Late */}
+      {["Present", "Late"].includes(form.status) && (
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Check-in *
+            </label>
+            <input
+              type="time"
+              value={form.checkIn}
+              onChange={set("checkIn")}
+              className={inpClass}
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Check-out
+            </label>
+            <input
+              type="time"
+              value={form.checkOut}
+              onChange={set("checkOut")}
+              className={inpClass}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Working hours preview */}
+      {workingHours > 0 && (
+        <div className="flex items-center justify-between bg-gradient-to-r from-teal-50 to-cyan-50 dark:from-teal-900/20 dark:to-cyan-900/20 border border-teal-100 dark:border-teal-800 rounded-xl px-4 py-3">
+          <div className="flex items-center gap-2 text-teal-700 dark:text-teal-300">
+            <Icon name="clock" className="w-5 h-5" />
+            <span className="text-sm font-medium">কাজের সময়</span>
+          </div>
+          <span className="text-lg font-bold text-teal-700 dark:text-teal-300">
+            {workingHours}h
+          </span>
+        </div>
+      )}
+
+      {/* Notes */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+          নোট (ঐচ্ছিক)
+        </label>
+        <textarea
+          rows={2}
+          value={form.notes}
+          onChange={set("notes")}
+          placeholder="কোনো অতিরিক্ত তথ্য..."
+          className={`${inpClass} resize-none`}
+        />
+      </div>
+
+      {/* Actions */}
+      <div className="flex gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={loading}
+          className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+        >
+          বাতিল
+        </button>
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white font-semibold transition disabled:opacity-50 shadow-lg shadow-teal-500/20"
+        >
+          {loading ? "সেভ হচ্ছে..." : record._id ? "আপডেট করুন" : "যোগ করুন"}
+        </button>
+      </div>
+
+      {record._id && onDelete && (
+        <button
+          type="button"
+          onClick={() => onDelete(record._id)}
+          disabled={loading}
+          className="w-full px-4 py-2 rounded-xl text-red-600 dark:text-red-400 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition"
+        >
+          🗑 এই রেকর্ড মুছে ফেলুন
+        </button>
+      )}
     </form>
   );
 }
@@ -1754,8 +2036,13 @@ function OverviewTab({
 // ═══════════════════════════════════════════════════════════
 // ATTENDANCE TAB
 // ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
+// ATTENDANCE TAB (REDESIGNED)
+// ═══════════════════════════════════════════════════════════
 function AttendanceTab({
   history,
+  stats,
+  todayAtt,
   filteredHistory,
   historyFilter,
   setHistoryFilter,
@@ -1769,65 +2056,203 @@ function AttendanceTab({
   onEdit,
   statusColors,
   holidays,
+  canEdit,
+  onAdd,
+  onDelete,
 }) {
   const [viewMode, setViewMode] = useState("calendar");
 
+  const monthly = stats?.monthly || {};
+  const totalDays =
+    (monthly.present || 0) +
+    (monthly.late || 0) +
+    (monthly.absent || 0) +
+    (monthly.leave || 0);
+  const attendanceRate =
+    totalDays > 0
+      ? Math.round(
+          (((monthly.present || 0) + (monthly.late || 0)) / totalDays) * 100,
+        )
+      : 0;
+
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h3 className="font-bold text-gray-800 dark:text-white">
-            আজকের হাজিরা
-          </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {checkedIn
-              ? `${checkedOut ? "কাজ সম্পন্ন" : "চলমান"}`
-              : "এখনো Check-in করা হয়নি"}
+      {/* ═══════ HERO ═══════ */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-teal-600 via-teal-700 to-cyan-700 rounded-3xl p-6 sm:p-8 text-white shadow-2xl">
+        <div className="absolute top-0 right-0 w-72 h-72 bg-white/10 rounded-full -mr-36 -mt-36 pointer-events-none" />
+        <div className="absolute bottom-0 left-1/3 w-48 h-48 bg-white/5 rounded-full -mb-24 pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 text-teal-100 text-sm mb-2">
+              <span
+                className={`w-2 h-2 rounded-full ${checkedIn ? "bg-emerald-300" : "bg-amber-300"} animate-pulse`}
+              />
+              <span>আজকের হাজিরা</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold mb-3">
+              {new Date().toLocaleDateString("bn-BD", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {todayAtt ? (
+                <>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold ${statusColors[todayAtt.status]?.bg} ${statusColors[todayAtt.status]?.text}`}
+                  >
+                    {todayAtt.status === "Present"
+                      ? "✓ উপস্থিত"
+                      : todayAtt.status === "Late"
+                        ? "⏰ দেরিতে"
+                        : todayAtt.status === "Leave"
+                          ? "🏖 ছুটি"
+                          : "✕ অনুপস্থিত"}
+                  </span>
+                  {todayAtt.checkIn && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-sm">
+                      🕐 In: <b>{todayAtt.checkIn}</b>
+                    </span>
+                  )}
+                  {todayAtt.checkOut && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-sm">
+                      🕐 Out: <b>{todayAtt.checkOut}</b>
+                    </span>
+                  )}
+                  {todayAtt.workingHours > 0 && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-sm font-semibold">
+                      ⏱ {todayAtt.workingHours}h
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-sm">
+                  এখনো কোনো রেকর্ড নেই
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {/* ✅ নিজে হাজিরা যোগ করার বাটন — সবসময় দেখা যাবে */}
+            <button
+              onClick={onAdd}
+              className="inline-flex items-center gap-2 bg-white text-teal-700 hover:bg-teal-50 font-semibold px-5 py-2.5 rounded-xl shadow-lg transition active:scale-95"
+            >
+              <Icon name="plus" className="w-4 h-4" />
+              হাজিরা যোগ করুন
+            </button>
+            {!checkedIn && (
+              <button
+                onClick={onCheckIn}
+                disabled={actionLoading}
+                className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-5 py-2.5 rounded-xl shadow-lg transition disabled:opacity-50 active:scale-95"
+              >
+                <Icon name="checkCircle" className="w-4 h-4" />
+                Check-in
+              </button>
+            )}
+            {checkedIn && !checkedOut && (
+              <button
+                onClick={onCheckOut}
+                disabled={actionLoading}
+                className="inline-flex items-center gap-2 bg-rose-500 hover:bg-rose-600 text-white font-semibold px-5 py-2.5 rounded-xl shadow-lg transition disabled:opacity-50 active:scale-95"
+              >
+                <Icon name="logout" className="w-4 h-4" />
+                Check-out
+              </button>
+            )}
+            {checkedIn && checkedOut && (
+              <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/20 backdrop-blur-sm font-semibold">
+                <Icon name="checkCircle" className="w-4 h-4" />
+                কাজ সম্পন্ন
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════ STATS CARDS ═══════ */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <AttendanceStatCard
+          icon="checkCircle"
+          label="উপস্থিত"
+          value={monthly.present ?? 0}
+          color="emerald"
+        />
+        <AttendanceStatCard
+          icon="clock"
+          label="দেরিতে"
+          value={monthly.late ?? 0}
+          color="amber"
+        />
+        <AttendanceStatCard
+          icon="x"
+          label="অনুপস্থিত"
+          value={monthly.absent ?? 0}
+          color="red"
+        />
+        <AttendanceStatCard
+          icon="coffee"
+          label="ছুটি"
+          value={monthly.leave ?? 0}
+          color="blue"
+        />
+        <AttendanceStatCard
+          icon="trendingUp"
+          label="মোট ঘণ্টা"
+          value={`${monthly.totalHours ?? 0}h`}
+          color="teal"
+        />
+      </div>
+
+      {/* ═══════ ATTENDANCE RATE ═══════ */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 sm:p-5">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+            📊 এই মাসের উপস্থিতির হার
+          </p>
+          <p className="text-sm font-bold text-teal-600 dark:text-teal-400">
+            {attendanceRate}%
           </p>
         </div>
-        <div className="flex gap-2">
-          {!checkedIn && (
-            <button
-              onClick={onCheckIn}
-              disabled={actionLoading}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-green-600 text-white px-5 py-2.5 rounded-xl font-medium shadow-lg shadow-green-500/20 transition disabled:opacity-50"
-            >
-              <Icon name="checkCircle" className="w-4 h-4" />
-              Check-in
-            </button>
-          )}
-          {checkedIn && !checkedOut && (
-            <button
-              onClick={onCheckOut}
-              disabled={actionLoading}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-red-500 to-rose-600 text-white px-5 py-2.5 rounded-xl font-medium shadow-lg shadow-red-500/20 transition disabled:opacity-50"
-            >
-              <Icon name="logout" className="w-4 h-4" />
-              Check-out
-            </button>
-          )}
+        <div className="h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-r from-teal-500 via-emerald-500 to-green-500 rounded-full transition-all duration-1000"
+            style={{ width: `${attendanceRate}%` }}
+          />
         </div>
       </div>
 
-      <div className="flex gap-2 bg-white dark:bg-gray-800 rounded-xl p-1 shadow-sm w-fit border border-gray-100 dark:border-gray-700">
-        {[
-          { id: "calendar", label: "🗓 ক্যালেন্ডার" },
-          { id: "table", label: "📋 তালিকা" },
-        ].map((v) => (
-          <button
-            key={v.id}
-            onClick={() => setViewMode(v.id)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-              viewMode === v.id
-                ? "bg-teal-600 text-white shadow-md"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
-            }`}
-          >
-            {v.label}
-          </button>
-        ))}
+      {/* ═══════ VIEW TOGGLE ═══════ */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex gap-1 bg-white dark:bg-gray-800 rounded-xl p-1 shadow-sm border border-gray-100 dark:border-gray-700">
+          {[
+            { id: "calendar", label: "🗓 ক্যালেন্ডার" },
+            { id: "table", label: "📋 তালিকা" },
+          ].map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setViewMode(v.id)}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
+                viewMode === v.id
+                  ? "bg-teal-600 text-white shadow-md"
+                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          মোট {history.length} টি রেকর্ড
+        </p>
       </div>
 
+      {/* ═══════ CONTENT ═══════ */}
       {viewMode === "calendar" ? (
         <CalendarView
           holidays={holidays}
@@ -1836,109 +2261,186 @@ function AttendanceTab({
           onEdit={onEdit}
         />
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-          <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Icon
-                name="search"
-                className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                placeholder="তারিখ বা status খুঁজুন..."
-                value={historySearch}
-                onChange={(e) => setHistorySearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <select
-              value={historyFilter}
-              onChange={(e) => setHistoryFilter(e.target.value)}
-              className="border border-gray-200 dark:border-gray-600 rounded-lg px-4 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-            >
-              <option>All</option>
-              <option>Present</option>
-              <option>Late</option>
-              <option>Absent</option>
-              <option>Leave</option>
-            </select>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300">
-                <tr>
-                  <th className="px-4 py-3 text-left font-semibold">তারিখ</th>
-                  <th className="px-4 py-3 text-left font-semibold">
-                    Check-in
-                  </th>
-                  <th className="px-4 py-3 text-left font-semibold">
-                    Check-out
-                  </th>
-                  <th className="px-4 py-3 text-left font-semibold">ঘণ্টা</th>
-                  <th className="px-4 py-3 text-left font-semibold">Status</th>
-                  <th className="px-4 py-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredHistory.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="px-4 py-12 text-center text-gray-400"
-                    >
-                      <div className="flex flex-col items-center gap-2">
-                        <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                          <Icon
-                            name="calendar"
-                            className="w-8 h-8 text-gray-400"
-                          />
-                        </div>
-                        <p>কোনো রেকর্ড পাওয়া যায়নি</p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-                {filteredHistory.map((h) => (
-                  <tr
-                    key={h._id}
-                    className="border-t border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
-                  >
-                    <td className="px-4 py-3 font-medium text-gray-800 dark:text-white">
-                      {h.date}
-                    </td>
-                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
-                      {h.checkIn || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
-                      {h.checkOut || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
-                      {h.workingHours || 0}h
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${statusColors[h.status]?.bg} ${statusColors[h.status]?.text}`}
-                      >
-                        {h.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => onEdit(h)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-xs font-medium transition"
-                      >
-                        <Icon name="edit" className="w-3.5 h-3.5" />
-                        সংশোধন
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AttendanceTable
+          filteredHistory={filteredHistory}
+          historyFilter={historyFilter}
+          setHistoryFilter={setHistoryFilter}
+          historySearch={historySearch}
+          setHistorySearch={setHistorySearch}
+          statusColors={statusColors}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          canEdit={canEdit}
+          actionLoading={actionLoading}
+        />
       )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
+// Mini stat card
+// ─────────────────────────────────────────────
+function AttendanceStatCard({ icon, label, value, color }) {
+  const colors = {
+    emerald: "from-emerald-500 to-green-600",
+    amber: "from-amber-500 to-orange-600",
+    red: "from-red-500 to-rose-600",
+    blue: "from-blue-500 to-indigo-600",
+    teal: "from-teal-500 to-cyan-600",
+  };
+  return (
+    <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition">
+      <div
+        className={`w-9 h-9 rounded-xl bg-gradient-to-br ${colors[color]} flex items-center justify-center text-white shadow-md mb-2`}
+      >
+        <Icon name={icon} className="w-4 h-4" />
+      </div>
+      <p className="text-2xl font-bold text-gray-800 dark:text-white">
+        {value}
+      </p>
+      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{label}</p>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
+// Attendance table (extracted)
+// ─────────────────────────────────────────────
+function AttendanceTable({
+  filteredHistory,
+  historyFilter,
+  setHistoryFilter,
+  historySearch,
+  setHistorySearch,
+  statusColors,
+  onEdit,
+  onDelete,
+  canEdit,
+  actionLoading,
+}) {
+  return (
+    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Icon
+            name="search"
+            className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="text"
+            placeholder="তারিখ বা status খুঁজুন..."
+            value={historySearch}
+            onChange={(e) => setHistorySearch(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+        <select
+          value={historyFilter}
+          onChange={(e) => setHistoryFilter(e.target.value)}
+          className="border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-2.5 bg-white dark:bg-gray-700 text-gray-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+        >
+          <option value="All">সব</option>
+          <option value="Present">উপস্থিত</option>
+          <option value="Late">দেরিতে</option>
+          <option value="Absent">অনুপস্থিত</option>
+          <option value="Leave">ছুটি</option>
+        </select>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-300">
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold">তারিখ</th>
+              <th className="px-4 py-3 text-left font-semibold">Check-in</th>
+              <th className="px-4 py-3 text-left font-semibold">Check-out</th>
+              <th className="px-4 py-3 text-left font-semibold">ঘণ্টা</th>
+              <th className="px-4 py-3 text-left font-semibold">Status</th>
+              <th className="px-4 py-3 text-right font-semibold">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredHistory.length === 0 && (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-4 py-16 text-center text-gray-400"
+                >
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
+                      <Icon name="calendar" className="w-8 h-8 text-gray-400" />
+                    </div>
+                    <p>কোনো রেকর্ড পাওয়া যায়নি</p>
+                  </div>
+                </td>
+              </tr>
+            )}
+            {filteredHistory.map((h) => (
+              <tr
+                key={h._id}
+                className="border-t border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
+              >
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+                      <span className="text-xs font-bold text-teal-600 dark:text-teal-400">
+                        {h.date?.split("-")[2] || "?"}
+                      </span>
+                    </div>
+                    <span className="font-medium text-gray-800 dark:text-white">
+                      {h.date}
+                    </span>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                  {h.checkIn || "—"}
+                </td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                  {h.checkOut || "—"}
+                </td>
+                <td className="px-4 py-3">
+                  {h.workingHours > 0 ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 text-xs font-semibold">
+                      ⏱ {h.workingHours}h
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  <span
+                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${statusColors[h.status]?.bg} ${statusColors[h.status]?.text}`}
+                  >
+                    {h.status}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      onClick={() => onEdit(h)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-xs font-medium transition"
+                    >
+                      <Icon name="edit" className="w-3.5 h-3.5" />
+                      {canEdit ? "এডিট" : "সংশোধন"}
+                    </button>
+                    {canEdit && onDelete && (
+                      <button
+                        onClick={() => onDelete(h._id)}
+                        disabled={actionLoading}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 text-xs font-medium transition"
+                      >
+                        <Icon name="trash" className="w-3.5 h-3.5" />
+                        মুছুন
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -1956,6 +2458,7 @@ function LeaveTab({
   onEdit,
   actionLoading,
   statusColors,
+  canEdit,
 }) {
   return (
     <div className="animate-fade-in space-y-6">
@@ -2099,7 +2602,7 @@ function LeaveTab({
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
                   {l.reason}
                 </p>
-                {l.status === "Pending" && (
+                {(canEdit || l.status === "Pending") && (
                   <div className="flex gap-2">
                     <button
                       onClick={() => onEdit(l)}
@@ -2115,7 +2618,7 @@ function LeaveTab({
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 text-xs font-medium transition"
                     >
                       <Icon name="trash" className="w-3.5 h-3.5" />
-                      বাতিল
+                      {l.status === "Pending" ? "বাতিল" : "মুছুন"}
                     </button>
                   </div>
                 )}
@@ -2136,6 +2639,7 @@ function ProfileTab({
   onEdit,
   onChangePassword,
   onImageUpload,
+  onImageDelete,
   uploading,
 }) {
   return (
@@ -2185,6 +2689,15 @@ function ProfileTab({
                 }}
               />
             </label>
+            {employee.profileImage && (
+              <button
+                onClick={onImageDelete}
+                disabled={uploading}
+                className={danger}
+              >
+                ছবি মুছুন
+              </button>
+            )}
             <div className="flex-1">
               <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
                 {employee.name}
@@ -2262,6 +2775,9 @@ function ProfileTab({
 // ═══════════════════════════════════════════════════════════
 // CALENDAR VIEW
 // ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
+// CALENDAR VIEW (REDESIGNED)
+// ═══════════════════════════════════════════════════════════
 function CalendarView({ history, statusColors, onEdit, holidays = [] }) {
   const now = new Date();
   const year = now.getFullYear();
@@ -2290,29 +2806,40 @@ function CalendarView({ history, statusColors, onEdit, holidays = [] }) {
     return cells;
   }, [history, year, month, now]);
 
-  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const counts = useMemo(() => {
+    const c = { Present: 0, Late: 0, Leave: 0, Absent: 0 };
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+    history.forEach((h) => {
+      if (h.date?.startsWith(prefix)) c[h.status] = (c[h.status] || 0) + 1;
+    });
+    return c;
+  }, [history, year, month]);
+
+  const dayNames = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি"];
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5 sm:p-6">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h3 className="font-bold text-gray-800 dark:text-white">
-          {now.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+        <h3 className="font-bold text-gray-800 dark:text-white flex items-center gap-2">
+          📅{" "}
+          {now.toLocaleDateString("bn-BD", { month: "long", year: "numeric" })}
         </h3>
         <div className="flex gap-3 text-xs flex-wrap">
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
-            Present
+            Present ({counts.Present})
           </span>
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-full bg-amber-500"></span>
-            Late
+            Late ({counts.Late})
           </span>
           <span className="flex items-center gap-1">
             <span className="w-3 h-3 rounded-full bg-blue-500"></span>
-            Leave
+            Leave ({counts.Leave})
           </span>
-          <span className="text-gray-500 dark:text-gray-400">
-            💡 রঙিন দিনে ক্লিক করে সংশোধন চান • 🎉 = ছুটির দিন
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-red-500"></span>
+            Absent ({counts.Absent})
           </span>
         </div>
       </div>
@@ -2331,53 +2858,65 @@ function CalendarView({ history, statusColors, onEdit, holidays = [] }) {
             {!cell ? (
               <div className="aspect-square"></div>
             ) : (
-              <div
+              <button
+                type="button"
                 onClick={() => cell.record && onEdit && onEdit(cell.record)}
-                className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-medium transition relative ${
+                disabled={!cell.record}
+                className={`w-full aspect-square rounded-xl flex flex-col items-center justify-center text-xs font-medium transition-all relative group ${
                   cell.record
-                    ? "cursor-pointer hover:scale-105 hover:shadow-lg"
+                    ? "cursor-pointer hover:scale-105 hover:shadow-lg active:scale-95"
                     : "cursor-default"
                 } ${
                   cell.isToday
-                    ? "bg-teal-600 text-white shadow-lg shadow-teal-500/30 ring-2 ring-teal-400 ring-offset-2 dark:ring-offset-gray-800"
+                    ? "bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-lg shadow-teal-500/30 ring-2 ring-teal-300 ring-offset-2 dark:ring-offset-gray-800"
                     : cell.record
-                      ? `${statusColors[cell.record.status]?.bg} ${statusColors[cell.record.status]?.text}`
+                      ? `${statusColors[cell.record.status]?.bg} ${statusColors[cell.record.status]?.text} hover:ring-2 hover:ring-teal-300`
                       : cell.isFuture
-                        ? "text-gray-300 dark:text-gray-600"
+                        ? "text-gray-300 dark:text-gray-600 bg-gray-50/50 dark:bg-gray-700/10"
                         : "text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/30"
                 }`}
                 title={
                   cell.record
-                    ? `${cell.dateStr}: ${cell.record.status} • ${cell.record.workingHours || 0}h (ক্লিক করুন)`
+                    ? `${cell.dateStr}: ${cell.record.status} • ${cell.record.workingHours || 0}h`
                     : cell.isFuture
                       ? "ভবিষ্যৎ"
                       : "কোনো রেকর্ড নেই"
                 }
               >
-                <span className="font-bold">{cell.day}</span>
+                <span className="font-bold text-sm">{cell.day}</span>
                 {holidays.some((x) => x.date === cell.dateStr) && (
-                  <span
-                    className="absolute top-0.5 right-0.5 text-[10px]"
-                    title={holidays.find((x) => x.date === cell.dateStr).title}
-                  >
-                    🎉
+                  <span className="absolute top-1 right-1 text-[10px]">🎉</span>
+                )}
+                {cell.record && (
+                  <span className="text-[10px] mt-0.5">
+                    {cell.record.workingHours > 0
+                      ? `${cell.record.workingHours}h`
+                      : cell.record.status === "Present"
+                        ? "✓"
+                        : cell.record.status === "Late"
+                          ? "⏰"
+                          : cell.record.status === "Leave"
+                            ? "🏖"
+                            : "✕"}
                   </span>
                 )}
                 {cell.record && (
-                  <span className="text-[8px] mt-0.5">
-                    {cell.record.status === "Present"
-                      ? "✓"
-                      : cell.record.status === "Late"
-                        ? "⏰"
-                        : cell.record.status === "Leave"
-                          ? "🏖"
-                          : "✕"}
+                  <span className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition text-[10px] bg-teal-600 text-white rounded-full w-4 h-4 flex items-center justify-center">
+                    ✎
                   </span>
                 )}
-              </div>
+              </button>
             )}
           </div>
         ))}
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
+        <span>💡</span>
+        <span>
+          রঙিন দিনে ক্লিক করে এডিট/সংশোধন করুন • 🎉 = ছুটির দিন • মোট{" "}
+          {history.length} টি রেকর্ড
+        </span>
       </div>
     </div>
   );
@@ -2772,16 +3311,20 @@ export function Section({
   admin = false,
   employeeName = "",
   people = [],
+  onChange,
 }) {
   const cfg = SECTIONS[id];
   const base = `/api/employee${admin ? "/admin" : ""}/x/${id}`;
   const [items, setItems] = useState(null);
+  const [can, setCan] = useState({});
   const [editing, setEditing] = useState(null);
   const [target, setTarget] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setItems((await apiFetch(base)).items);
+      const data = await apiFetch(base);
+      setItems(data.items);
+      setCan(data.can || {});
     } catch (e) {
       setItems([]);
       showToast(e.message, "error");
@@ -2796,6 +3339,7 @@ export function Section({
       await apiFetch(url, { method, body: body && JSON.stringify(body) });
       showToast("✅ সম্পন্ন হয়েছে");
       await load();
+      onChange?.();
       return true;
     } catch (e) {
       showToast(e.message, "error");
@@ -2803,8 +3347,12 @@ export function Section({
     }
   };
 
-  const canCreate = admin ? !cfg.create : cfg.create;
-  const editFields = [...cfg.fields, ...(cfg.adminFields || [])];
+  const canCreate = admin ? !cfg.create : can.create;
+  const editFields = admin
+    ? [...cfg.fields, ...(cfg.adminFields || [])]
+    : cfg.fields;
+  const allowed = (item, action) =>
+    admin || can[action] || (can.pendingOnly && item.status === "Pending");
   const show = [...cfg.fields, ...(cfg.adminFields || [])];
 
   return (
@@ -2907,9 +3455,9 @@ export function Section({
                   ))}
               </dl>
               <div className="flex gap-4 mt-3 flex-wrap">
-                {admin && (
+                {allowed(item, "edit") && (
                   <button className={link} onClick={() => setEditing(item._id)}>
-                    {cfg.adminFields ? "উত্তর / এডিট" : "এডিট"}
+                    {admin && cfg.adminFields ? "উত্তর / এডিট" : "এডিট"}
                   </button>
                 )}
                 {!admin && cfg.employeeStatus && (
@@ -2937,9 +3485,7 @@ export function Section({
                     প্রিন্ট / PDF
                   </button>
                 )}
-                {(admin ||
-                  cfg.remove ||
-                  (cfg.removePending && item.status === "Pending")) && (
+                {allowed(item, "remove") && (
                   <button
                     className={danger}
                     onClick={() =>
@@ -2987,6 +3533,34 @@ export function DocumentsTab({ apiFetch, showToast, API, token }) {
       showToast(e.message, "error");
     }
   };
+  const change = async (url, options, message) => {
+    try {
+      await apiFetch(url, options);
+      showToast(message);
+      load();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  };
+  const rename = (d) => {
+    const name = window.prompt("নতুন নাম", d.title)?.trim();
+    if (name)
+      change(
+        `/api/employee/documents/${d._id}`,
+        { method: "PUT", body: JSON.stringify({ title: name }) },
+        "✅ নাম বদলানো হয়েছে",
+      );
+  };
+  const replace = (d, file) => {
+    if (!file) return;
+    const body = new FormData();
+    body.append("file", file);
+    change(
+      `/api/employee/documents/${d._id}/file`,
+      { method: "PUT", body },
+      "✅ ফাইল বদলানো হয়েছে",
+    );
+  };
   const download = async (d) => {
     const res = await fetch(`${API}/api/employee/documents/${d._id}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -3023,23 +3597,42 @@ export function DocumentsTab({ apiFetch, showToast, API, token }) {
         <p className="text-xs text-gray-400">PDF, JPG, PNG — সর্বোচ্চ 2MB</p>
       </div>
       {items.map((d) => (
-        <div key={d._id} className={`${card} flex justify-between gap-3`}>
+        <div
+          key={d._id}
+          className={`${card} flex flex-wrap justify-between gap-3`}
+        >
           <span className="text-gray-800 dark:text-white truncate">
             {d.title}
           </span>
-          <span className="flex gap-4 shrink-0">
+          <span className="flex flex-wrap gap-4 shrink-0">
             <button className={link} onClick={() => download(d)}>
               ডাউনলোড
             </button>
+            <button className={link} onClick={() => rename(d)}>
+              নাম বদলান
+            </button>
+            <label className={`${link} cursor-pointer`}>
+              ফাইল বদলান
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png"
+                className="hidden"
+                onChange={(e) => {
+                  replace(d, e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
             <button
               className={danger}
-              onClick={async () => {
-                if (!window.confirm("মুছে ফেলবেন?")) return;
-                await apiFetch(`/api/employee/documents/${d._id}`, {
-                  method: "DELETE",
-                });
-                load();
-              }}
+              onClick={() =>
+                window.confirm("মুছে ফেলবেন?") &&
+                change(
+                  `/api/employee/documents/${d._id}`,
+                  { method: "DELETE" },
+                  "🗑 মুছে ফেলা হয়েছে",
+                )
+              }
             >
               মুছুন
             </button>
@@ -3196,6 +3789,17 @@ export function NotificationBell({ apiFetch }) {
       );
     setOpen(!open);
   };
+  const remove = async (id) => {
+    if (!id && !window.confirm("সব নোটিফিকেশন মুছে ফেলবেন?")) return;
+    try {
+      await apiFetch(`/api/employee/notifications${id ? `/${id}` : ""}`, {
+        method: "DELETE",
+      });
+      setItems((list) => (id ? list.filter((n) => n._id !== id) : []));
+    } catch (e) {
+      window.alert(e.message);
+    }
+  };
   return (
     <div className="relative">
       <button
@@ -3215,11 +3819,23 @@ export function NotificationBell({ apiFetch }) {
           {items.length === 0 && (
             <p className="p-4 text-sm text-gray-400">কোনো নোটিফিকেশন নেই</p>
           )}
+          {items.length > 0 && (
+            <button className={`${danger} p-3`} onClick={() => remove()}>
+              সব মুছুন
+            </button>
+          )}
           {items.map((n) => (
             <div
               key={n._id}
               className={`p-3 text-sm border-b border-gray-100 dark:border-gray-700 ${n.read ? "text-gray-500" : "font-semibold text-gray-800 dark:text-white"}`}
             >
+              <button
+                className="float-right ml-2 text-gray-400 hover:text-red-600"
+                onClick={() => remove(n._id)}
+                aria-label="মুছুন"
+              >
+                ✕
+              </button>
               {n.text}
               <p className="text-xs font-normal text-gray-400">
                 {new Date(n.createdAt).toLocaleString("bn-BD")}

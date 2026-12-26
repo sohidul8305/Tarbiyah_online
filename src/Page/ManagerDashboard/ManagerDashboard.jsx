@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
-// Robust list extractor — handles {items}, {staff}, {data}, or raw array
+import DutyBoard from "./ManagerDutyBoard"; // Robust list extractor — handles {items}, {staff}, {data}, or raw array
 const pickItems = (res, key) => {
   if (Array.isArray(res)) return res;
   if (!res || typeof res !== "object") return [];
@@ -34,6 +34,150 @@ const normStaff = (s) => ({
 });
 const API = "https://api.tarbiyahonline.com".replace(/\/+$/, "");
 const TOKEN_KEY = "manager_token";
+// ============================================================
+// EMPLOYEE UPDATES TAB — SELF-CONTAINED (Attendance + Duty + Backup)
+// ============================================================
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+const uToBn = (n) => String(n ?? "").replace(/\d/g, (d) => BN_DIGITS[d]);
+
+const uEnDigits = (str) =>
+  String(str || "").replace(/[০-৯]/g, (c) => String(BN_DIGITS.indexOf(c)));
+
+const U_DAY_BN_TO_EN = {
+  শনি: "Sat",
+  রবি: "Sun",
+  সোম: "Mon",
+  মঙ্গল: "Tue",
+  বুধ: "Wed",
+  বৃহঃ: "Thu",
+  বৃহস্পতিবার: "Thu",
+  শুক্র: "Fri",
+};
+const U_DAY_EN_TO_BN = {
+  Sat: "শনি",
+  Sun: "রবি",
+  Mon: "সোম",
+  Tue: "মঙ্গল",
+  Wed: "বুধ",
+  Thu: "বৃহঃ",
+  Fri: "শুক্র",
+};
+
+const uParseTimeToMins = (raw) => {
+  if (!raw) return null;
+  const s = uEnDigits(raw).trim();
+  const m = s.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = m[2] ? parseInt(m[2], 10) : 0;
+  const ap = (m[3] || "").toUpperCase();
+  if (ap === "PM" && h !== 12) h += 12;
+  if (ap === "AM" && h === 12) h = 0;
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+};
+
+const uFmtTime12 = (mins) => {
+  if (mins == null) return "—";
+  let h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const ap = h >= 12 ? "PM" : "AM";
+  if (h === 0) h = 12;
+  else if (h > 12) h -= 12;
+  return `${uToBn(String(h).padStart(2, "0"))}:${uToBn(
+    String(m).padStart(2, "0"),
+  )} ${ap}`;
+};
+
+const uFmtDuration = (mins) => {
+  if (mins <= 0) return "০ মিনিট";
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  const parts = [];
+  if (d > 0) parts.push(`${uToBn(d)} দিন`);
+  if (h > 0) parts.push(`${uToBn(h)} ঘণ্টা`);
+  if (m > 0) parts.push(`${uToBn(m)} মিনিট`);
+  return parts.join(" ") || "০ মিনিট";
+};
+
+const uParseTimeRange = (rangeStr) => {
+  if (!rangeStr) return null;
+  const cleaned = uEnDigits(rangeStr);
+  const parts = cleaned.split(/[–—\-−]|to/i);
+  if (parts.length < 2) return null;
+  const startMins = uParseTimeToMins(parts[0].trim());
+  const endMins = uParseTimeToMins(parts[1].trim());
+  if (startMins == null || endMins == null) return null;
+  return { startMins, endMins };
+};
+
+// সাপ্তাহিক শিডিউল পার্স — "শনি ৯:০০ AM – ১১:০০ AM, ৪:০০ PM – ৬:০০ PM"
+const uParseSchedule = (scheduleStr) => {
+  if (!scheduleStr) return {};
+  const lines = String(scheduleStr)
+    .split(/\n|;/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const result = {};
+  let hasDay = false;
+  lines.forEach((line) => {
+    if (
+      /^(শনি|রবি|সোম|মঙ্গল|বুধ|বৃহঃ|বৃহস্পতিবার|শুক্র)\b/.test(line) ||
+      /^(Sat|Sun|Mon|Tue|Wed|Thu|Fri)\b/i.test(line)
+    )
+      hasDay = true;
+  });
+
+  const extractSlots = (text) => {
+    if (/বন্ধ|off|closed/i.test(text)) return { closed: true, slots: [] };
+    const slots = [];
+    String(text)
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .forEach((part) => {
+        if (/বন্ধ|off|closed/i.test(part)) return;
+        const r = uParseTimeRange(part);
+        if (r) slots.push(r);
+      });
+    return { closed: false, slots };
+  };
+
+  if (hasDay) {
+    lines.forEach((line) => {
+      const bnM = line.match(
+        /^(শনি|রবি|সোম|মঙ্গল|বুধ|বৃহঃ|বৃহস্পতিবার|শুক্র)\s*:?\s*(.+)$/,
+      );
+      const enM = line.match(/^(Sat|Sun|Mon|Tue|Wed|Thu|Fri)\s*:?\s*(.+)$/i);
+      let day = null,
+        rest = line;
+      if (bnM) {
+        day = U_DAY_BN_TO_EN[bnM[1]];
+        rest = bnM[2];
+      } else if (enM) {
+        day = enM[1].charAt(0).toUpperCase() + enM[1].slice(1).toLowerCase();
+        rest = enM[2];
+      }
+      if (!day) return;
+      const res = extractSlots(rest);
+      result[day] = res;
+    });
+  } else {
+    const res = extractSlots(lines.join(","));
+    if (res.slots.length || res.closed) {
+      ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].forEach(
+        (d) => (result[d] = res),
+      );
+    }
+  }
+  return result;
+};
+
+const U_STAFF_CACHE = "manager_staff_cache_v1";
+const U_ATT_CACHE = "manager_att_cache_v1";
+
 const IMGBB_API_KEY = "04e65a8aceffe83ef37c4e484ac14d24";
 
 async function uploadImageToImgBB(file) {
@@ -5107,7 +5251,12 @@ const ManagerDashboard = () => {
               </p>
             </div>
           )}
-          {tab === "employee-updates" && <EmployeeUpdates />} {/* ← এটা নতুন */}
+          {tab === "employee-updates" && (
+            <>
+              <DutyBoard api={safeApi} />
+              <EmployeeUpdates />
+            </>
+          )}
         </main>
       </div>
 
@@ -5738,22 +5887,23 @@ function EmployeeUpdates() {
                 </p>
               ),
           )}
-          {["leaves", "requests"].includes(type) && x.status === "Pending" && (
-            <div className="mt-2 flex gap-4 font-semibold">
-              <button
-                onClick={() => decide(x._id, "Approved")}
-                className="text-green-700"
-              >
-                অনুমোদন
-              </button>
-              <button
-                onClick={() => decide(x._id, "Rejected")}
-                className="text-red-600"
-              >
-                বাতিল
-              </button>
-            </div>
-          )}
+          {["leaves", "requests", "corrections"].includes(type) &&
+            x.status === "Pending" && (
+              <div className="mt-2 flex gap-4 font-semibold">
+                <button
+                  onClick={() => decide(x._id, "Approved")}
+                  className="text-green-700"
+                >
+                  অনুমোদন
+                </button>
+                <button
+                  onClick={() => decide(x._id, "Rejected")}
+                  className="text-red-600"
+                >
+                  বাতিল
+                </button>
+              </div>
+            )}
         </div>
       ))}
     </div>
