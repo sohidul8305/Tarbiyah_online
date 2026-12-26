@@ -31,7 +31,7 @@ import UpdateStudentModal from "../../Page/New-admission/UpdateStudentModal";
 
 const API_BASE = "https://api.tarbiyahonline.com/api";
 
-// ✅ Helper: check if ID is real (not pending_xxx)
+// ✅ Helper: check if ID is real (not pending)
 const isRealId = (id) =>
   !!id && !String(id).toLowerCase().startsWith("pending_");
 
