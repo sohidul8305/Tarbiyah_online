@@ -4,7 +4,7 @@ import SpokenEnglishImg from "../../image/spokingenglish.png";
 import SpokenThumbImg from "../../image/Spoking Thumb.png";
 import Footer from "../Navbar/Footer/Footer";
 import Navbar from "../Navbar/Navbar";
-import AvatorImg from "../../image/arartor.png";
+import ShamsImg from "../../image/shamsimage.jpeg";
 
 // Swiper and required modules
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -53,7 +53,7 @@ const instructors = [
     name: "Shams Maroof",
     title: { en: "Teacher", bn: "শিক্ষক" },
     subtitle: "TESOL-Certified (Global Language Center, UK), IELTS Score: 7.5",
-    image: AvatorImg,
+    image: ShamsImg,
   },
 ];
 

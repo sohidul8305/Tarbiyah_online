@@ -38,6 +38,7 @@ import {
 import { MdDashboard } from "react-icons/md";
 import { FiMenu, FiX } from "react-icons/fi";
 import Admin_notification from "../Admin-notification/Admin_notification";
+import AdminAttendance from "./AdminAttendance"; // ← এটা নতুন
 
 const AdminDashboard = () => {
   const { user, logOut } = useAuth();
@@ -602,7 +603,7 @@ const AdminDashboard = () => {
           <div className="bg-white p-3 rounded-xl shadow-sm border border-gray-200 mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
               <h1 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                <MdDashboard className="text-teal-600" /> Admin Dashboard
+                <MdDashboard className="text-teal-600" /> Admin Dashboard TEST{" "}
                 {adminDepartment && (
                   <span className="bg-teal-100 text-teal-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
                     {adminDepartment}
@@ -614,6 +615,11 @@ const AdminDashboard = () => {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <AdminAttendance
+                email={user?.email || localStorage.getItem("adminEmail")}
+                name={adminInfo.name}
+                department={adminDepartment}
+              />
               <span className="text-xs font-semibold text-gray-700 hidden sm:block">
                 {adminInfo.name}
               </span>

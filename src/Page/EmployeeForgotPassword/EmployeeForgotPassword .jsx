@@ -40,6 +40,10 @@ const text = {
     en: "The code is wrong or has expired",
     bn: "কোড ভুল বা মেয়াদ শেষ",
   },
+  mailFailed: {
+    en: "The email could not be sent. Please contact the admin.",
+    bn: "ইমেইল পাঠানো যাচ্ছে না। অ্যাডমিনের সাথে যোগাযোগ করুন।",
+  },
   failed: {
     en: "Something went wrong. Please try again later.",
     bn: "সমস্যা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
@@ -78,7 +82,10 @@ const EmployeeForgotPassword = () => {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        setErrorKey(res.status === 400 ? badKey : "failed");
+        const mailError = res.status === 502 || res.status === 503;
+        setErrorKey(
+          res.status === 400 ? badKey : mailError ? "mailFailed" : "failed",
+        );
         return;
       }
       if (next === "done") localStorage.removeItem("employeeToken");
@@ -209,7 +216,6 @@ const EmployeeForgotPassword = () => {
           </Link>
         </form>
       </main>
-
       <Footer />
     </div>
   );
