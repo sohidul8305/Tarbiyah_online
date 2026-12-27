@@ -1,7 +1,6 @@
 // src/Page/Teacher/TeacherDashboard.jsx
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../../Provider/AuthProvider";
 import Swal from "sweetalert2";
 import {
   FaUser,
@@ -75,7 +74,6 @@ const KPI_LABELS = {
    MAIN DASHBOARD
    ========================================================== */
 const TeacherDashboard = () => {
-  const { user, logOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -90,40 +88,26 @@ const TeacherDashboard = () => {
   const currentPath = location.pathname;
 
   const refreshTeacherInfo = useCallback(() => {
-    const authEmail = (user?.email || "").toLowerCase().trim();
-    const savedEmail = (safeRead("teacherEmail") || "").toLowerCase().trim();
-
-    if (authEmail && savedEmail && authEmail !== savedEmail) {
-      localStorage.removeItem("teacherInfo");
-      localStorage.removeItem("teacherEmail");
-      safeWrite("teacherEmail", authEmail);
-    }
-
     const storedInfo = safeReadJSON("teacherInfo");
-    const finalEmail = authEmail || savedEmail || "";
 
     setTeacherInfo({
       _id: storedInfo._id || "",
-      name: storedInfo.name || user?.displayName || "Teacher",
-      email: storedInfo.email || finalEmail,
+      name: storedInfo.name || "Teacher",
+      email: storedInfo.email || safeRead("teacherEmail"),
       designation: storedInfo.designation || "Teacher",
     });
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     refreshTeacherInfo();
   }, [refreshTeacherInfo]);
 
-  const handleLogout = async () => {
-    try {
-      await logOut();
-      localStorage.removeItem("isTeacherLoggedIn");
-      localStorage.removeItem("teacherInfo");
-      localStorage.removeItem("teacherEmail");
-      navigate("/teacher-login");
-    } catch (err) {
-      Swal.fire({ icon: "error", title: "Logout Failed" });
-    }
+  const handleLogout = () => {
+    localStorage.removeItem("teacherToken");
+    localStorage.removeItem("isTeacherLoggedIn");
+    localStorage.removeItem("teacherInfo");
+    localStorage.removeItem("teacherEmail");
+    navigate("/teacher-login", { replace: true });
   };
 
   const menuItems = [

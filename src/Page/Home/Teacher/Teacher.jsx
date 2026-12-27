@@ -2,16 +2,13 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
-import { useAuth } from "../../../Provider/AuthProvider";
 import Navbar from "../../../Components/Navbar/Navbar";
 import Footer from "../../../Components/Navbar/Footer/Footer";
 
-const TeacherLogin = () => {
-  const auth = useAuth() || {};
-  const signInUser =
-    auth.signInUser ||
-    (() => Promise.reject(new Error("Auth not initialized")));
+const API_BASE =
+  import.meta.env?.VITE_API_URL || "https://api.tarbiyahonline.com";
 
+const TeacherLogin = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -24,28 +21,23 @@ const TeacherLogin = () => {
     setLoading(true);
     setError("");
 
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
     try {
-      await signInUser(cleanEmail, password.trim());
+      const res = await fetch(`${API_BASE}/api/teacher-auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || `Login failed (${res.status})`);
+      }
 
-      // ✅ localStorage flags সেট করুন
+      localStorage.setItem("teacherToken", data.token);
       localStorage.setItem("isTeacherLoggedIn", "true");
       localStorage.setItem("teacherEmail", cleanEmail);
-
-      // teacherInfo না থাকলে minimal একটা তৈরি করুন
-      const existingInfo = localStorage.getItem("teacherInfo");
-      if (!existingInfo) {
-        localStorage.setItem(
-          "teacherInfo",
-          JSON.stringify({
-            name: auth.user?.displayName || cleanEmail.split("@")[0],
-            email: cleanEmail,
-            designation: "Teacher",
-            department: "",
-          }),
-        );
-      }
+      localStorage.setItem("teacherInfo", JSON.stringify(data.teacher));
 
       await Swal.fire({
         icon: "success",
@@ -60,30 +52,10 @@ const TeacherLogin = () => {
     } catch (err) {
       console.error("❌ Teacher Login error:", err);
 
-      let errorMessage = "Invalid email or password. Please try again.";
-
-      switch (err.code) {
-        case "auth/user-not-found":
-          errorMessage =
-            "No account found with this email. Please contact admin.";
-          break;
-        case "auth/wrong-password":
-          errorMessage = "Incorrect password. Please try again.";
-          break;
-        case "auth/invalid-credential":
-          errorMessage =
-            "Invalid email or password. Please check your credentials.";
-          break;
-        case "auth/too-many-requests":
-          errorMessage = "Too many attempts. Please try again later.";
-          break;
-        case "auth/network-request-failed":
-          errorMessage =
-            "Network error. Please check your internet connection.";
-          break;
-        default:
-          errorMessage = err.message || "Login failed. Please try again.";
-      }
+      const errorMessage =
+        err instanceof TypeError
+          ? "Network error. Please check your internet connection."
+          : err.message;
 
       setError(errorMessage);
 
