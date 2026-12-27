@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
-import DutyBoard from "./ManagerDutyBoard"; // Robust list extractor — handles {items}, {staff}, {data}, or raw array
+import DutyBoard from "./ManagerDutyBoard"; // Robust list extractor — handles {items}, {staff}, {data}, raw array
 const pickItems = (res, key) => {
   if (Array.isArray(res)) return res;
   if (!res || typeof res !== "object") return [];
