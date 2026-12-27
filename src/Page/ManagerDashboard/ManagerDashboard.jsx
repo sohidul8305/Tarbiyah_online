@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../../image/Logo-tarbiyah-Online-Academy.png";
+import AdminAttendance from "../Admin/AdminAttendance";
 import DutyBoard from "./ManagerDutyBoard"; // Robust list extractor — handles {items}, {staff}, {data}, raw array
 const pickItems = (res, key) => {
   if (Array.isArray(res)) return res;
@@ -3667,6 +3668,7 @@ const ManagerDashboard = () => {
     overtimeRate: 0,
   });
   const [managerProfile, setManagerProfile] = useState(null);
+  const [managerEmail, setManagerEmail] = useState("");
 
   // ===== UI =====
   const [loading, setLoading] = useState(false);
@@ -3884,9 +3886,16 @@ const ManagerDashboard = () => {
         safeApi("/settings").catch(() => null),
       ]);
       if (ov) setOverview(ov);
-      if (prof) setManagerProfile(prof.profile || prof);
+      if (prof) setManagerProfile(prof.manager || null);
       if (st) setSettings((s) => ({ ...s, ...(st.settings || st) }));
     })();
+  }, [safeApi]);
+
+  // ===== Login email (হাজিরার জন্য) =====
+  useEffect(() => {
+    safeApi("/auth/me")
+      .then((me) => me && setManagerEmail(me.email))
+      .catch((e) => console.error("auth/me:", e.message));
   }, [safeApi]);
 
   // ===== Load appointments once (sidebar badge) =====
@@ -4261,11 +4270,11 @@ const ManagerDashboard = () => {
     setSaving(true);
     try {
       const res = exists
-        ? await safeApi(`/profile`, {
+        ? await safeApi(`/profile/${role}`, {
             method: "PUT",
             body: JSON.stringify(form),
           })
-        : await safeApi(`/profile`, {
+        : await safeApi(`/profile/${role}`, {
             method: "POST",
             body: JSON.stringify(form),
           });
@@ -4278,10 +4287,10 @@ const ManagerDashboard = () => {
       setSaving(false);
     }
   };
-  const deleteProfile = async () => {
+  const deleteProfile = async (role) => {
     if (!window.confirm("Delete profile?")) return;
     try {
-      await safeApi("/profile", { method: "DELETE" });
+      await safeApi(`/profile/${role}`, { method: "DELETE" });
       setManagerProfile(null);
     } catch (e) {
       alert(e.message || "Delete failed");
@@ -4331,6 +4340,13 @@ const ManagerDashboard = () => {
               Incharge Dashboard
             </h1>
           </div>
+          {managerEmail && (
+            <AdminAttendance
+              email={managerEmail}
+              name={managerProfile?.name || "Manager"}
+              department="Management"
+            />
+          )}
           <span className="hidden sm:block text-sm opacity-90">
             {managerProfile?.name || "Manager"}
           </span>
