@@ -21,6 +21,7 @@ import {
 } from "react-icons/fa";
 import { FiMenu, FiX } from "react-icons/fi";
 import { MdVerified } from "react-icons/md";
+import TeacherAttendance from "./TeacherAttendance";
 
 const API_BASE =
   import.meta.env?.VITE_API_URL ||
@@ -211,12 +212,15 @@ const TeacherDashboard = () => {
                 Welcome back, {teacherInfo.name}!
               </p>
             </div>
-            <button
-              onClick={handleLogout}
-              className="bg-red-500 hover:bg-red-600 text-white text-xs px-4 py-2 rounded-lg font-bold transition-all"
-            >
-              Logout
-            </button>
+            <div className="flex items-center gap-2">
+              <TeacherAttendance />
+              <button
+                onClick={handleLogout}
+                className="bg-red-500 hover:bg-red-600 text-white text-xs px-4 py-2 rounded-lg font-bold transition-all"
+              >
+                Logout
+              </button>
+            </div>
           </div>
 
           {(currentPath === "/teacher-profile" ||
@@ -245,6 +249,8 @@ const ProfileTab = ({ teacherInfo, onProfileUpdate }) => {
   const [showForm, setShowForm] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editId, setEditId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [viewId, setViewId] = useState(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -421,10 +427,67 @@ const ProfileTab = ({ teacherInfo, onProfileUpdate }) => {
     }
   };
 
+  // নাম বা ফোন নম্বর দিয়ে খোঁজা (বাংলা সংখ্যাও চলবে)
+  const toDigits = (v) =>
+    String(v || "")
+      .replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d))
+      .replace(/[\s()+-]/g, "");
+  const q = search.trim().toLowerCase();
+  const qNum = /^\d+$/.test(toDigits(q)) ? toDigits(q) : "";
+  const filtered = teachers.filter(
+    (t) =>
+      !q ||
+      String(t.name || "")
+        .toLowerCase()
+        .includes(q) ||
+      (qNum && toDigits(t.phone).includes(qNum)),
+  );
+  const viewed = teachers.find((t) => t._id === viewId);
+
   if (isLoading)
     return (
       <div className="text-center p-10">
         <FaSpinner className="animate-spin text-4xl text-teal-600 mx-auto" />
+      </div>
+    );
+
+  if (viewed)
+    return (
+      <div className="space-y-4 pb-10">
+        <button
+          onClick={() => setViewId(null)}
+          className="text-teal-700 font-bold text-sm"
+        >
+          ← সব প্রোফাইল
+        </button>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 max-w-xl mx-auto text-center">
+          <div className="w-24 h-24 mx-auto rounded-full bg-gray-100 overflow-hidden flex items-center justify-center text-3xl text-gray-400 font-bold mb-3">
+            {viewed.profileImage ? (
+              <img
+                src={viewed.profileImage}
+                alt={viewed.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              viewed.name?.charAt(0) || "T"
+            )}
+          </div>
+          <h2 className="text-xl font-bold text-gray-800">{viewed.name}</h2>
+          <p className="text-sm text-teal-600 font-semibold mb-4">
+            {viewed.designation || "Teacher"}
+          </p>
+          <div className="bg-gray-50 rounded-xl p-4 text-sm text-left space-y-2 text-gray-600 mb-5 break-words">
+            <p>📞 {viewed.phone || "No Phone"}</p>
+            <p>✉️ {viewed.email}</p>
+            <p>🏢 {viewed.department || "No Dept"}</p>
+            {viewed.bio && <p>📝 {viewed.bio}</p>}
+          </div>
+          <TeacherAttendance
+            key={viewed.email}
+            email={viewed.email}
+            name={viewed.name}
+          />
+        </div>
       </div>
     );
 
@@ -445,6 +508,19 @@ const ProfileTab = ({ teacherInfo, onProfileUpdate }) => {
         </button>
       </div>
 
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="🔍 নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
+        className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm shadow-sm outline-none focus:border-teal-500"
+      />
+      {teachers.length > 0 && filtered.length === 0 && (
+        <p className="text-center text-gray-500 text-sm">
+          কাউকে পাওয়া যায়নি।
+        </p>
+      )}
+
       {teachers.length === 0 ? (
         <div className="bg-white p-10 rounded-xl shadow-sm border border-gray-200 text-center">
           <FaUser className="text-6xl text-gray-300 mx-auto mb-3" />
@@ -455,21 +531,28 @@ const ProfileTab = ({ teacherInfo, onProfileUpdate }) => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {teachers.map((teacher) => (
+          {filtered.map((teacher) => (
             <div
               key={teacher._id}
-              className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-all flex flex-col"
+              onClick={() => setViewId(teacher._id)}
+              className="cursor-pointer bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-all flex flex-col"
             >
               <div className="h-24 bg-teal-50 relative">
                 <div className="absolute top-3 right-3 flex gap-2 z-20">
                   <button
-                    onClick={() => handleEdit(teacher)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit(teacher);
+                    }}
                     className="bg-white text-blue-600 p-2 rounded-full shadow hover:bg-blue-50"
                   >
                     <FaEdit size={14} />
                   </button>
                   <button
-                    onClick={() => handleDelete(teacher._id, teacher.name)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(teacher._id, teacher.name);
+                    }}
                     className="bg-white text-red-600 p-2 rounded-full shadow hover:bg-red-50"
                   >
                     <FaTrash size={14} />
