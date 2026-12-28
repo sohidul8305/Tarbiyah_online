@@ -2245,6 +2245,310 @@ const AppointmentsTab = ({
 };
 
 // ============================================================
+// CONTACTS TAB (public contact form submissions)
+// ============================================================
+const CONTACT_STATUS_LABEL = {
+  new: "New",
+  read: "Read",
+  replied: "Replied",
+  archived: "Archived",
+};
+const CONTACT_STATUS_BADGE = {
+  new: "bg-blue-100 text-blue-800",
+  read: "bg-amber-100 text-amber-800",
+  replied: "bg-green-100 text-green-800",
+  archived: "bg-gray-100 text-gray-600",
+};
+
+const ContactStatusBadge = ({ status }) => (
+  <span
+    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+      CONTACT_STATUS_BADGE[status] || "bg-gray-100 text-gray-700"
+    }`}
+  >
+    {CONTACT_STATUS_LABEL[status] || status || "-"}
+  </span>
+);
+
+const ContactsTab = ({
+  contacts,
+  loading,
+  error,
+  updatedAt,
+  refresh,
+  onView,
+  onDelete,
+  onStatusChange,
+}) => {
+  const [filters, setFilters] = useState({
+    status: "All",
+    q: "",
+  });
+
+  const stats = useMemo(() => {
+    const s = { total: contacts.length, new: 0, read: 0, replied: 0 };
+    contacts.forEach((c) => {
+      if (s[c.status] !== undefined) s[c.status] += 1;
+    });
+    return s;
+  }, [contacts]);
+
+  const filtered = useMemo(() => {
+    const q = filters.q.trim().toLowerCase();
+    return contacts.filter((c) => {
+      if (filters.status !== "All" && c.status !== filters.status) return false;
+      if (!q) return true;
+      return (
+        (c.name || "").toLowerCase().includes(q) ||
+        (c.email || "").toLowerCase().includes(q) ||
+        (c.phone || "").toLowerCase().includes(q) ||
+        (c.subject || "").toLowerCase().includes(q) ||
+        (c.message || "").toLowerCase().includes(q)
+      );
+    });
+  }, [contacts, filters]);
+
+  return (
+    <div className="space-y-4">
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Total" value={stats.total} />
+        <Stat label="New" value={stats.new} tone="text-blue-600" />
+        <Stat label="Read" value={stats.read} tone="text-amber-600" />
+        <Stat label="Replied" value={stats.replied} tone="text-green-600" />
+      </div>
+
+      {/* Toolbar */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap gap-3 items-center">
+        <input
+          value={filters.q}
+          onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+          placeholder="Search name, email, phone, subject…"
+          className={`${inputCls} sm:max-w-xs`}
+        />
+        <select
+          value={filters.status}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, status: e.target.value }))
+          }
+          className={`${inputCls} sm:w-40`}
+        >
+          <option value="All">All Status</option>
+          {Object.entries(CONTACT_STATUS_LABEL).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <button onClick={refresh} className={btnOutline} disabled={loading}>
+          🔄 Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          ⚠ Contacts লোড হয়নি: <b>{error}</b>
+        </div>
+      )}
+
+      <p className="text-sm text-gray-500">
+        Showing <b>{filtered.length}</b> of <b>{contacts.length}</b>
+        {updatedAt && (
+          <span className="ml-2 text-xs text-gray-400">
+            · Auto-refresh ON · Last updated{" "}
+            {updatedAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka" })}
+          </span>
+        )}
+      </p>
+
+      {loading && contacts.length === 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500">
+          Loading contacts…
+        </div>
+      )}
+      {!loading && !error && contacts.length === 0 && (
+        <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
+          <p className="text-gray-700 font-semibold">No contacts yet</p>
+          <p className="text-sm text-gray-400 mt-1">
+            কেউ Contact ফর্ম সাবমিট করলে এখানে দেখা যাবে।
+          </p>
+        </div>
+      )}
+
+      {filtered.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+          {filtered.map((c) => (
+            <div
+              key={c._id}
+              className="p-4 flex flex-col lg:flex-row lg:items-start gap-3 hover:bg-gray-50"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-bold text-gray-900">{c.name || "—"}</p>
+                  <ContactStatusBadge status={c.status} />
+                  {c.subject && (
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#004d5a]/10 text-[#004d5a]">
+                      {c.subject}
+                    </span>
+                  )}
+                </div>
+
+                {/* 🕒 কে কখন submit করেছে */}
+                <p className="mt-1 text-xs text-[#006b7a] font-semibold">
+                  🕒 Submitted: {fmtDateTime(c.submittedAt || c.createdAt)}
+                </p>
+
+                <p className="mt-1 text-xs text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
+                  {c.phone && (
+                    <a href={`tel:${c.phone}`} className="hover:underline">
+                      📞 {c.phone}
+                    </a>
+                  )}
+                  {c.email && (
+                    <a
+                      href={`mailto:${c.email}`}
+                      className="hover:underline break-all"
+                    >
+                      ✉ {c.email}
+                    </a>
+                  )}
+                </p>
+
+                {c.message && (
+                  <p className="mt-2 text-sm text-gray-600 line-clamp-2">
+                    {c.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex lg:flex-col gap-2 lg:items-end shrink-0 items-center flex-wrap">
+                <select
+                  value={c.status || "new"}
+                  onChange={(e) => onStatusChange(c, e.target.value)}
+                  className="border border-gray-300 rounded-lg px-2 py-1 text-xs"
+                >
+                  {Object.entries(CONTACT_STATUS_LABEL).map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => onView(c)}
+                  className="text-xs font-semibold text-[#004d5a] hover:underline"
+                >
+                  View
+                </button>
+                <button
+                  onClick={() => onDelete(c)}
+                  className="text-xs font-semibold text-red-600 hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const PublicContactForm = () => {
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    subject: "",
+    message: "",
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState("");
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!form.name.trim() || !form.message.trim())
+      return setErr("Name and message required.");
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API}/api/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error("Submission failed");
+      setDone(true);
+      setForm({ name: "", email: "", phone: "", subject: "", message: "" });
+    } catch (e2) {
+      setErr(e2.message || "Something went wrong");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
+        <p className="text-green-800 font-semibold">
+          ✅ ধন্যবাদ! আপনার মেসেজ পাঠানো হয়েছে।
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 max-w-lg">
+      {err && (
+        <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+          {err}
+        </div>
+      )}
+      <input
+        required
+        value={form.name}
+        onChange={set("name")}
+        placeholder="Your Name *"
+        className={inputCls}
+      />
+      <input
+        value={form.phone}
+        onChange={set("phone")}
+        placeholder="Phone"
+        className={inputCls}
+      />
+      <input
+        type="email"
+        value={form.email}
+        onChange={set("email")}
+        placeholder="Email"
+        className={inputCls}
+      />
+      <input
+        value={form.subject}
+        onChange={set("subject")}
+        placeholder="Subject"
+        className={inputCls}
+      />
+      <textarea
+        required
+        rows={4}
+        value={form.message}
+        onChange={set("message")}
+        placeholder="Your Message *"
+        className={inputCls}
+      />
+      <button type="submit" disabled={submitting} className={btnPrimary}>
+        {submitting ? "Sending…" : "Send Message"}
+      </button>
+    </form>
+  );
+};
+
+// ============================================================
 // STUDENT FORM MODAL
 // ============================================================
 const EMPTY_STUDENT = {
@@ -4756,6 +5060,7 @@ const ManagerDashboard = () => {
             />
           )}
           {/* APPOINTMENTS */}
+
           {tab === "appointments" && (
             <AppointmentsTab
               appointments={appointments}
@@ -4768,6 +5073,7 @@ const ManagerDashboard = () => {
               onStatusChange={changeAppointmentStatus}
             />
           )}
+
           {/* LEAVES */}
           {tab === "leaves" && (
             <div className="space-y-4">
@@ -5736,7 +6042,7 @@ const ManagerDashboard = () => {
   );
 };
 
-// ============================================================
+// ==========================================================
 // New payroll form (choose staff → build slip)
 // ============================================================
 const PayrollNewForm = ({
