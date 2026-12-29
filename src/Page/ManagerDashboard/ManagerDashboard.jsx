@@ -4597,7 +4597,8 @@ const ManagerDashboard = () => {
       channel === "whatsapp"
         ? `https://wa.me/${waNumber(appt.phone)}?text=${encodeURIComponent(message)}`
         : `https://mail.google.com/mail/?authuser=${encodeURIComponent(REPLY_EMAIL)}&view=cm&fs=1&to=${encodeURIComponent(appt.email)}&su=${encodeURIComponent(`Re: ${appt.subject || appt.service || "আপনার অ্যাপয়েন্টমেন্ট"}`)}&body=${encodeURIComponent(message)}`;
-    window.open(url, "_blank", "noopener");
+    // "email" হলে server নিজেই পাঠায়, তাই কোনো জানালা খোলে না
+    if (channel !== "email") window.open(url, "_blank", "noopener");
     setSendingReply(true);
     setReplyNote(null);
     try {
@@ -4616,7 +4617,10 @@ const ManagerDashboard = () => {
       setAppointmentEdit((f) => ({ ...f, status: updated.status }));
       setReplyNote({
         ok: true,
-        text: `${channel === "gmail" ? "Gmail" : "WhatsApp"} খোলা হয়েছে, সেখানে Send চাপুন`,
+        text:
+          channel === "email"
+            ? "✅ Reply পাঠানো হয়েছে"
+            : `${channel === "gmail" ? "Gmail" : "WhatsApp"} খোলা হয়েছে, সেখানে Send চাপুন`,
       });
     } catch (e) {
       setReplyNote({ ok: false, text: e.message || "Reply পাঠানো যায়নি" });
@@ -6021,8 +6025,11 @@ const ManagerDashboard = () => {
                   className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm"
                 >
                   <p className="text-xs text-gray-500">
-                    {r.channel === "whatsapp" ? "💬 WhatsApp" : "✉ Email"} (খোলা
-                    হয়েছে) · {fmtDateTime(r.sentAt)}
+                    {r.channel === "whatsapp" ? "💬 WhatsApp" : "✉ Email"}{" "}
+                    {r.channel === "email"
+                      ? "(পাঠানো হয়েছে)"
+                      : "(খোলা হয়েছে)"}{" "}
+                    · {fmtDateTime(r.sentAt)}
                   </p>
                   <p className="whitespace-pre-wrap break-words">{r.message}</p>
                 </div>
@@ -6037,13 +6044,24 @@ const ManagerDashboard = () => {
               />
               <div className="flex flex-wrap gap-3">
                 <button
-                  onClick={() => sendReply("gmail")}
+                  onClick={() => sendReply("email")}
                   disabled={
                     sendingReply ||
                     !replyText.trim() ||
                     !selectedAppointment.email
                   }
                   className={btnPrimary}
+                >
+                  {sendingReply ? "Sending..." : "✉ Reply পাঠান"}
+                </button>
+                <button
+                  onClick={() => sendReply("gmail")}
+                  disabled={
+                    sendingReply ||
+                    !replyText.trim() ||
+                    !selectedAppointment.email
+                  }
+                  className={`${btnOutline} disabled:opacity-60`}
                 >
                   ✉ Gmail-এ পাঠান
                 </button>
@@ -6266,7 +6284,7 @@ const ManagerDashboard = () => {
   );
 };
 
-// ==========================================================
+// =========================================================
 // New payroll form (choose staff → build slip)
 // ===========================================================
 const PayrollNewForm = ({
