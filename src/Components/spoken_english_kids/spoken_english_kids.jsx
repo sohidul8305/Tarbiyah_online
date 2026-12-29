@@ -653,29 +653,49 @@ const SpokenEnglishKids = () => {
               </div>
 
               {/* EARN A CERTIFICATE */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
-                <div>
-                  <h3 className="text-xl font-bold text-[#00ADD2] mb-2">
-                    {t({
-                      en: "EARN A CERTIFICATE",
-                      bn: "সনদ অর্জন করুন",
-                    })}
-                  </h3>
-                  <p className="text-gray-600 text-sm">
-                    {t({
-                      en: "Complete the course to receive the Certificate of Completion — Kids English Program. Celebrate your child's first step in learning English.",
-                      bn: "কোর্স সম্পন্ন করলে পাবেন Certificate of Completion — Kids English Program। সন্তানের ইংরেজি শেখার প্রথম ধাপের এই অর্জনকে উদযাপন করুন।",
-                    })}
-                  </p>
-                  <p className="text-gray-500 text-xs mt-2">
+              {/* EARN A CERTIFICATE */}
+              <div className="relative overflow-hidden bg-gradient-to-br from-white via-white to-cyan-50 rounded-3xl p-6 sm:p-8 shadow-sm border border-cyan-100">
+                <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-6 sm:gap-8">
+                  {/* Text */}
+                  <div className="flex-1 text-center sm:text-left">
+                    <h3 className="text-xl sm:text-2xl font-bold text-[#00ADD2] mb-3">
+                      {t({ en: "EARN A CERTIFICATE", bn: "সনদ অর্জন করুন" })}
+                    </h3>
+
+                    <p className="text-gray-700 leading-relaxed">
+                      {t({
+                        en: "Complete the course to receive the",
+                        bn: "কোর্স সম্পন্ন করলে পাবেন",
+                      })}
+                    </p>
+                    <p className="text-base sm:text-lg font-bold text-[#002b2b] leading-snug my-2">
+                      Certificate of Completion — Kids Islamic English Program
+                    </p>
+                    <p className="text-gray-600 text-sm leading-relaxed">
+                      {t({
+                        en: "Celebrate your child's first step in learning English.",
+                        bn: "সন্তানের ইংরেজি শেখার প্রথম ধাপের এই অর্জনকে উদযাপন করুন।",
+                      })}
+                    </p>
+                  </div>
+
+                  {/* Certificate Icon */}
+                  <div className="w-full sm:w-44 h-32 shrink-0 bg-white rounded-2xl border-2 border-yellow-400 p-1.5 shadow-md">
+                    <div className="w-full h-full rounded-xl border border-dashed border-yellow-400 bg-yellow-50 flex items-center justify-center">
+                      <FaCertificate className="text-5xl text-yellow-500" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Note */}
+                <div className="flex items-start gap-2 mt-5 pt-4 border-t border-cyan-100">
+                  <FaInfoCircle className="text-gray-400 text-sm mt-0.5 shrink-0" />
+                  <p className="text-gray-500 text-xs leading-relaxed">
                     {t({
                       en: "Note: This is a course completion certificate, not a recognised language proficiency certificate like Cambridge or IELTS.",
                       bn: "বি.দ্র.: এটি কোর্স সমাপ্তির সনদ। এটি Cambridge বা IELTS-এর মতো স্বীকৃত ভাষা-দক্ষতা সনদ নয়।",
                     })}
                   </p>
-                </div>
-                <div className="w-48 h-32 shrink-0 bg-gray-100 rounded-xl border border-dashed border-gray-300 flex items-center justify-center">
-                  <FaCertificate className="text-5xl text-yellow-500" />
                 </div>
               </div>
 
@@ -766,7 +786,7 @@ const SpokenEnglishKids = () => {
                   </table>
                 </div>
 
-                {/* Curriculum */}
+                {/* Curriculu */}
                 <h3 className="text-xl font-bold text-[#00ADD2] mb-4">
                   {t({ en: "Curriculum", bn: "কোর্স কারিকুলাম" })}
                 </h3>
