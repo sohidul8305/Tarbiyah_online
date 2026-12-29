@@ -3,7 +3,14 @@ import { Globe, BookOpen, GraduationCap, Users } from "lucide-react";
 import { useLanguage } from "../../../context/useLanguage"; // আপনার সঠিক পাথ অনুযায়ী এটি ঠিক করে নিবেন
 
 const API = "https://api.tarbiyahonline.com";
-const EMPTY = { name: "", email: "", phone: "", website: "" };
+const EMPTY = {
+  name: "",
+  email: "",
+  phone: "",
+  subject: "",
+  message: "",
+  website: "",
+};
 
 const ContactSection = () => {
   const { t } = useLanguage();
@@ -137,6 +144,23 @@ const ContactSection = () => {
                   onChange={set("phone")}
                   placeholder="(+880) 1*********"
                   className="w-full p-2 bg-white text-black rounded"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold block mb-1">
+                  {t({ en: "Your Message", bn: "আপনার বার্তা" })}
+                </label>
+                <textarea
+                  rows={4}
+                  maxLength={3000}
+                  value={form.message}
+                  onChange={set("message")}
+                  placeholder={t({
+                    en: "Write your message here...",
+                    bn: "আপনার বার্তা এখানে লিখুন...",
+                  })}
+                  className="w-full p-2 bg-white text-black rounded resize-y"
                 />
               </div>
               {/* bot ধরার লুকানো ঘর */}

@@ -277,6 +277,20 @@ const fmtDateTime = (d) => {
   }
 };
 
+// যে Gmail থেকে reply যাবে
+const REPLY_EMAIL = "tarbiyahedu21@gmail.com";
+
+// WhatsApp-এর জন্য নম্বর: 01XXXXXXXXX → 8801XXXXXXXXX
+const waNumber = (phone) => {
+  let n = String(phone || "")
+    .replace(/[০-৯]/g, (c) => String("০১২৩৪৫৬৭৮৯".indexOf(c)))
+    .replace(/\D/g, "")
+    .replace(/^00/, "");
+  if (n.startsWith("8800")) n = "880" + n.slice(4);
+  if (/^01\d{9}$/.test(n)) n = "88" + n;
+  return n.length >= 10 ? n : "";
+};
+
 const salaryGross = (s) =>
   Number(s?.basic || 0) +
   Number(s?.houseRent || 0) +
@@ -4002,6 +4016,9 @@ const ManagerDashboard = () => {
     managerNotes: "",
   });
   const [savingAppointment, setSavingAppointment] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+  const [replyNote, setReplyNote] = useState(null); // { ok, text }
 
   // Staff filters
   const [staffSearch, setStaffSearch] = useState("");
@@ -4564,10 +4581,48 @@ const ManagerDashboard = () => {
   // ===== Appointments =====
   const openAppointment = (a) => {
     setSelectedAppointment(a);
+    setReplyText("");
+    setReplyNote(null);
     setAppointmentEdit({
       status: a.status || "new",
       managerNotes: a.managerNotes || "",
     });
+  };
+  const sendReply = async (channel) => {
+    const appt = selectedAppointment;
+    const message = replyText.trim();
+    if (!appt || !message) return;
+    // click-এর সাথে সাথেই খুলতে হবে, নাহলে browser popup আটকে দেয়
+    const url =
+      channel === "whatsapp"
+        ? `https://wa.me/${waNumber(appt.phone)}?text=${encodeURIComponent(message)}`
+        : `https://mail.google.com/mail/?authuser=${encodeURIComponent(REPLY_EMAIL)}&view=cm&fs=1&to=${encodeURIComponent(appt.email)}&su=${encodeURIComponent(`Re: ${appt.subject || appt.service || "আপনার অ্যাপয়েন্টমেন্ট"}`)}&body=${encodeURIComponent(message)}`;
+    window.open(url, "_blank", "noopener");
+    setSendingReply(true);
+    setReplyNote(null);
+    try {
+      const res = await safeApi(`/appointments/${appt._id}/reply`, {
+        method: "POST",
+        body: JSON.stringify({ channel, message }),
+      });
+      if (!res?.appointment) return;
+      const updated = res.appointment;
+      setAppointments((prev) =>
+        prev.map((a) => (a._id === updated._id ? updated : a)),
+      );
+      setSelectedAppointment((cur) =>
+        cur?._id === updated._id ? updated : cur,
+      );
+      setAppointmentEdit((f) => ({ ...f, status: updated.status }));
+      setReplyNote({
+        ok: true,
+        text: `${channel === "gmail" ? "Gmail" : "WhatsApp"} খোলা হয়েছে, সেখানে Send চাপুন`,
+      });
+    } catch (e) {
+      setReplyNote({ ok: false, text: e.message || "Reply পাঠানো যায়নি" });
+    } finally {
+      setSendingReply(false);
+    }
   };
   const saveAppointment = async () => {
     if (!selectedAppointment) return;
@@ -5956,6 +6011,62 @@ const ManagerDashboard = () => {
               <p className="text-sm text-gray-800 whitespace-pre-wrap bg-gray-50 border border-gray-200 rounded-lg p-3">
                 {selectedAppointment.message || "No message"}
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-sm font-bold text-[#004d5a]">Reply</h4>
+              {(selectedAppointment.replies || []).map((r) => (
+                <div
+                  key={r.sentAt}
+                  className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm"
+                >
+                  <p className="text-xs text-gray-500">
+                    {r.channel === "whatsapp" ? "💬 WhatsApp" : "✉ Email"} (খোলা
+                    হয়েছে) · {fmtDateTime(r.sentAt)}
+                  </p>
+                  <p className="whitespace-pre-wrap break-words">{r.message}</p>
+                </div>
+              ))}
+              <textarea
+                rows={4}
+                maxLength={3000}
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                className={inputCls}
+                placeholder="আপনার reply লিখুন…"
+              />
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={() => sendReply("gmail")}
+                  disabled={
+                    sendingReply ||
+                    !replyText.trim() ||
+                    !selectedAppointment.email
+                  }
+                  className={btnPrimary}
+                >
+                  ✉ Gmail-এ পাঠান
+                </button>
+                <button
+                  onClick={() => sendReply("whatsapp")}
+                  disabled={
+                    sendingReply ||
+                    !replyText.trim() ||
+                    !waNumber(selectedAppointment.phone)
+                  }
+                  className={`${btnOutline} disabled:opacity-60`}
+                >
+                  💬 WhatsApp-এ পাঠান
+                </button>
+              </div>
+              {replyNote && (
+                <p
+                  role="status"
+                  className={`text-sm font-semibold ${replyNote.ok ? "text-green-700" : "text-red-700"}`}
+                >
+                  {replyNote.text}
+                </p>
+              )}
             </div>
 
             <div>
