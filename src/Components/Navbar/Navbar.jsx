@@ -24,6 +24,7 @@ const Navbar = () => {
       terms: "Terms & Conditions",
       management: "Management",
       faculty: "Faculty",
+      career: "Career",
       ourMember: "Our Member",
       department: "Department",
       liveCourse: "Live Course",
@@ -70,6 +71,7 @@ const Navbar = () => {
       terms: "শর্তাবলী",
       management: "ব্যবস্থাপনা",
       faculty: "শিক্ষকবৃন্দ",
+      career: "ক্যারিয়ার",
       ourMember: "আমাদের সদস্য",
       department: "বিভাগ",
       liveCourse: "লাইভ কোর্স",
@@ -180,6 +182,9 @@ const Navbar = () => {
               </Link>
               <Link to="/faculty" className="block px-4 py-2 hover:bg-gray-100">
                 {t.faculty}
+              </Link>
+              <Link to="/career" className="block px-4 py-2 hover:bg-gray-100">
+                {t.career}
               </Link>
               <Link to="/member" className="block px-4 py-2 hover:bg-gray-100">
                 {t.ourMember}
@@ -438,6 +443,13 @@ const Navbar = () => {
                 className="block py-1 hover:text-teal-700"
               >
                 {t.faculty}
+              </Link>
+              <Link
+                to="/career"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-1 hover:text-teal-700"
+              >
+                {t.career}
               </Link>
               <Link
                 to="/member"
