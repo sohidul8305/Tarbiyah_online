@@ -347,6 +347,7 @@ const MENU = [
   { key: "documents", label: "Documents" },
   { key: "announcements", label: "Announcements" },
   { key: "complaints", label: "Complaints" }, // ← নতুন
+  { key: "contacts", label: "Contacts" },
 
   { key: "finance", label: "Finance" },
   { key: "staff", label: "Staff Directory" },
@@ -3974,6 +3975,13 @@ const ManagerDashboard = () => {
   const [managerProfile, setManagerProfile] = useState(null);
   const [managerEmail, setManagerEmail] = useState("");
 
+  // ===== Contacts (ওয়েবসাইটের ফর্ম) =====
+  const [contacts, setContacts] = useState([]);
+  const [contactsLoading, setContactsLoading] = useState(false);
+  const [contactsError, setContactsError] = useState("");
+  const [contactsUpdatedAt, setContactsUpdatedAt] = useState(null);
+  const [selectedContact, setSelectedContact] = useState(null);
+
   // ===== UI =====
   const [loading, setLoading] = useState(false);
   const [complaintsLoading, setComplaintsLoading] = useState(false);
@@ -4105,6 +4113,55 @@ const ManagerDashboard = () => {
     [safeApi],
   );
 
+  const loadContacts = useCallback(
+    async (silent = false) => {
+      if (!silent) setContactsLoading(true);
+      try {
+        const res = await safeApi("/contacts");
+        if (res) {
+          setContacts(pickItems(res, "contacts"));
+          setContactsError("");
+          setContactsUpdatedAt(new Date());
+        }
+      } catch (e) {
+        console.error("loadContacts:", e.message);
+        setContactsError(e.message || "Failed to load contacts");
+      } finally {
+        if (!silent) setContactsLoading(false);
+      }
+    },
+    [safeApi],
+  );
+
+  const changeContactStatus = async (c, status) => {
+    try {
+      await safeApi(`/contacts/${c._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setContacts((list) =>
+        list.map((x) => (x._id === c._id ? { ...x, status } : x)),
+      );
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
+  const openContact = (c) => {
+    setSelectedContact(c);
+    if (c.status === "new") changeContactStatus(c, "read");
+  };
+
+  const deleteContact = async (c) => {
+    if (!window.confirm(`Delete message from ${c.name || c.email}?`)) return;
+    try {
+      await safeApi(`/contacts/${c._id}`, { method: "DELETE" });
+      setContacts((list) => list.filter((x) => x._id !== c._id));
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
   const loadLeaves = useCallback(async () => {
     setLoading(true);
     try {
@@ -4217,11 +4274,21 @@ const ManagerDashboard = () => {
     };
   }, [loadAppointments]);
 
+  // ===== Contacts: শুরুতে লোড + প্রতি ১৫ সেকেন্ডে refresh =====
+  useEffect(() => {
+    loadContacts();
+    const id = setInterval(() => {
+      if (!document.hidden) loadContacts(true);
+    }, 15000);
+    return () => clearInterval(id);
+  }, [loadContacts]);
+
   // ===== Tab-based loading =====
   useEffect(() => {
     if (tab === "staff") loadStaff();
     else if (tab === "complaints") loadComplaints();
     else if (tab === "appointments") loadAppointments();
+    else if (tab === "contacts") loadContacts();
     else if (tab === "students") {
       loadStudents();
       loadBatches();
@@ -4691,6 +4758,12 @@ const ManagerDashboard = () => {
                       {appointments.filter((a) => a.status === "new").length}
                     </span>
                   )}
+                {m.key === "contacts" &&
+                  contacts.filter((c) => c.status === "new").length > 0 && (
+                    <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
+                      {contacts.filter((c) => c.status === "new").length}
+                    </span>
+                  )}
                 {m.key === "complaints" && complaints.length > 0 && (
                   <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
                     {complaints.length}
@@ -5059,6 +5132,46 @@ const ManagerDashboard = () => {
               onDelete={deleteComplaint}
             />
           )}
+          {/* CONTACTS */}
+          {tab === "contacts" && (
+            <ContactsTab
+              contacts={contacts}
+              loading={contactsLoading}
+              error={contactsError}
+              updatedAt={contactsUpdatedAt}
+              refresh={() => loadContacts()}
+              onView={openContact}
+              onDelete={deleteContact}
+              onStatusChange={changeContactStatus}
+            />
+          )}
+          <Modal
+            open={!!selectedContact}
+            onClose={() => setSelectedContact(null)}
+            title="Contact Details"
+          >
+            {selectedContact && (
+              <div className="space-y-2 text-sm text-gray-700 break-words">
+                <p>
+                  <b>Name:</b> {selectedContact.name || "—"}
+                </p>
+                <p>
+                  <b>Email:</b> {selectedContact.email || "—"}
+                </p>
+                <p>
+                  <b>Mobile:</b> {selectedContact.phone || "—"}
+                </p>
+                <p>
+                  <b>Submitted:</b> {fmtDateTime(selectedContact.createdAt)}
+                </p>
+                {selectedContact.message && (
+                  <p className="whitespace-pre-wrap">
+                    {selectedContact.message}
+                  </p>
+                )}
+              </div>
+            )}
+          </Modal>
           {/* APPOINTMENTS */}
 
           {tab === "appointments" && (
