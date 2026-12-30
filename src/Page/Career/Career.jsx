@@ -273,6 +273,109 @@ const jobs = [
   },
 ];
 
+// বর্তমান নিয়োগ বিজ্ঞপ্তি। নতুন সার্কুলার এলে শুধু এই অংশটি বদলান।
+const circular = {
+  id: "circular",
+  image: "https://i.ibb.co.com/VpBCdhnR/Screenshot-53.png",
+  email: "tarbiyahmanager@gmail.com",
+  phone: "01841513434",
+  whatsapp: "8801841513434",
+  deadline: "2027-01-03T23:59:59+06:00", // এই সময়ের পর আবেদন বন্ধ দেখাবে
+  bn: {
+    label: "নিয়োগ বিজ্ঞপ্তি",
+    title: "দুইজন আবাসিক যোগ্য ও অভিজ্ঞ শিক্ষক এবং গবেষণা কর্মী নিয়োগ",
+    organisation: "তারবিয়াহ অনলাইন মাদরাসা",
+    position: "আরবি ও ইসলামিক স্টাডিজ শিক্ষক এবং গবেষণা কর্মী",
+    positionLabel: "পদের নাম",
+    intro:
+      "তারবিয়াহ অনলাইন মাদরাসা দক্ষ, আমানতদার ও গবেষণামনস্ক শিক্ষক নিয়োগ দিতে আগ্রহী। নির্বাচিত প্রার্থীগণ অনলাইন ক্লাস পরিচালনার পাশাপাশি পাঠ্যক্রম উন্নয়ন ও গবেষণা কার্যক্রমে অংশগ্রহণ করবেন।",
+    dutiesTitle: "দায়িত্বসমূহ",
+    duties: [
+      "আরবি ভাষা ও ইসলামিক স্টাডিজ বিষয়ের অনলাইন ক্লাস পরিচালনা।",
+      "শিক্ষার্থীদের উপযোগী পাঠ পরিকল্পনা ও পাঠ্যসামগ্রী প্রস্তুত করা।",
+      "পাঠ্যক্রম (Curriculum) উন্নয়ন ও সংশোধনে অংশগ্রহণ।",
+      "গবেষণা কার্যক্রম পরিচালনা এবং প্রাসঙ্গিক তথ্য সংগ্রহ, বিশ্লেষণ ও সংকলন।",
+      "শিক্ষার্থীদের সাপ্তাহিক ও মাসিক মূল্যায়ন গ্রহণ এবং অগ্রগতি পর্যবেক্ষণ।",
+      "শিক্ষার্থীদের প্রশ্নের উত্তর প্রদান ও একাডেমিক সহায়তা নিশ্চিত করা।",
+      "প্রয়োজন অনুযায়ী শিক্ষামূলক কনটেন্ট, নোট ও প্রেজেন্টেশন প্রস্তুত করা।",
+    ],
+    qualificationTitle: "শিক্ষাগত যোগ্যতা",
+    qualifications: [
+      "আরবি ভাষা, ইসলামিক স্টাডিজ বা সংশ্লিষ্ট বিষয়ে স্নাতক/স্নাতকোত্তর ডিগ্রি।",
+      "আরবি ভাষায় উচ্চতর দক্ষতা।",
+      "ইংরেজি ভাষায় ভালো লিখিত ও মৌখিক যোগাযোগ দক্ষতা।",
+      "কম্পিউটার পরিচালনা ও অনলাইন শিক্ষাদান প্ল্যাটফর্ম ব্যবহারে সক্ষমতা।",
+    ],
+    salaryTitle: "বেতন ও সুযোগ-সুবিধা",
+    salary: "বেতন: ১৮-২৫ হাজার টাকা",
+    benefits:
+      "যোগ্যতা ও অভিজ্ঞতার ভিত্তিতে আকর্ষণীয় সুযোগ-সুবিধা প্রদান করা হবে।",
+    howTitle: "আবেদন প্রক্রিয়া",
+    how: "আগ্রহী প্রার্থীদের CV এবং প্রয়োজনীয় কাগজপত্রসহ নিচের ইমেইলে পাঠিয়ে আবেদন করার জন্য অনুরোধ করা হচ্ছে।",
+    deadlineText: "আবেদনের শেষ তারিখ: ০৩ জানুয়ারি ২০২৭",
+    expired: "আবেদনের সময় শেষ হয়েছে।",
+    viewImage: "বিজ্ঞপ্তির ছবি পূর্ণ আকারে দেখুন",
+  },
+  en: {
+    label: "Job Circular",
+    title:
+      "Hiring two residential, qualified and experienced teachers and researchers",
+    organisation: "Tarbiyah Online Madrasa",
+    position: "Arabic & Islamic Studies Teacher and Researcher",
+    positionLabel: "Position",
+    intro:
+      "Tarbiyah Online Madrasa is looking for skilled, trustworthy and research-minded teachers. Selected candidates will take online classes and also take part in curriculum development and research.",
+    dutiesTitle: "Responsibilities",
+    duties: [
+      "Conduct online classes in Arabic language and Islamic Studies.",
+      "Prepare lesson plans and study materials suited to students.",
+      "Take part in developing and revising the curriculum.",
+      "Carry out research, and collect, analyse and compile relevant information.",
+      "Take weekly and monthly assessments and monitor student progress.",
+      "Answer students' questions and ensure academic support.",
+      "Prepare educational content, notes and presentations as needed.",
+    ],
+    qualificationTitle: "Qualifications",
+    qualifications: [
+      "Bachelor's or Master's degree in Arabic, Islamic Studies or a related subject.",
+      "Advanced proficiency in Arabic.",
+      "Good written and spoken communication skills in English.",
+      "Ability to use a computer and online teaching platforms.",
+    ],
+    salaryTitle: "Salary & Benefits",
+    salary: "Salary: BDT 18-25k",
+    benefits:
+      "Attractive benefits will be offered based on qualifications and experience.",
+    howTitle: "How to apply",
+    how: "Interested candidates are requested to email their CV and necessary documents to the address below.",
+    deadlineText: "Application deadline: 03 January 2027",
+    expired: "The application period has ended.",
+    viewImage: "View the circular image in full size",
+  },
+};
+
+// সার্কুলারটি "আমাদের পদসমূহ" তালিকাতেও দেখানোর জন্য
+const toPosition = (info, type, location) => ({
+  title: info.position,
+  type,
+  location,
+  summary: `${info.title}। ${info.deadlineText}`,
+  requirements: info.qualifications,
+});
+
+const circularJob = {
+  id: circular.id,
+  category: "teaching",
+  open: Date.now() <= new Date(circular.deadline).getTime(),
+  bn: toPosition(circular.bn, "আবাসিক", "তারবিয়াহ অনলাইন মাদরাসা"),
+  en: {
+    ...toPosition(circular.en, "Residential", "Tarbiyah Online Madrasa"),
+    summary: `${circular.en.title}. ${circular.en.deadlineText}`,
+  },
+};
+
+const allJobs = [circularJob, ...jobs];
+
 const translations = {
   en: {
     home: "Home",
@@ -280,7 +383,7 @@ const translations = {
     heroTitle: "Build your career with Tarbiyah",
     heroText:
       "Join a team dedicated to spreading Islamic knowledge with sincerity and excellence.",
-    viewJobs: "View All Positions",
+    viewJobs: "View Job Circular",
     whyTitle: "Why work with us?",
     why: [
       ["📖", "Meaningful work", "Your effort helps students learn their Deen."],
@@ -323,6 +426,7 @@ const translations = {
     sendCv: "Send CV",
     subject: "Application for",
     general: "General Application",
+    fullCircular: "Read the full circular",
     selectedFile: "Selected file",
     changeFile: "Change file",
     cancel: "Cancel",
@@ -342,7 +446,7 @@ const translations = {
     heroTitle: "তারবিয়াহ'র সাথে গড়ুন আপনার ক্যারিয়ার",
     heroText:
       "ইখলাস ও উৎকর্ষের সাথে দ্বীনি ইলম ছড়িয়ে দিতে নিবেদিত একটি টিমে যুক্ত হোন।",
-    viewJobs: "সব পদ দেখুন",
+    viewJobs: "নিয়োগ বিজ্ঞপ্তি দেখুন",
     whyTitle: "কেন আমাদের সাথে কাজ করবেন?",
     why: [
       ["📖", "অর্থবহ কাজ", "আপনার শ্রম শিক্ষার্থীদের দ্বীন শিখতে সাহায্য করে।"],
@@ -381,6 +485,7 @@ const translations = {
     sendCv: "সিভি পাঠান",
     subject: "আবেদন",
     general: "সাধারণ আবেদন",
+    fullCircular: "পুরো বিজ্ঞপ্তি পড়ুন",
     selectedFile: "নির্বাচিত ফাইল",
     changeFile: "ফাইল বদলান",
     cancel: "বাতিল",
@@ -448,21 +553,30 @@ const Career = () => {
   }, []);
 
   const t = translations[language];
-  const visibleJobs = jobs.filter(
+  const visibleJobs = allJobs.filter(
     (job) => filter === "all" || job.category === filter,
   );
-  const positionName = (jobId) =>
-    jobs.find((job) => job.id === jobId)?.[language].title ?? t.general;
+  const c = circular[language];
+  const circularOpen = Date.now() <= new Date(circular.deadline).getTime();
 
-  const mailLink = (position) =>
-    `mailto:${CAREER_EMAIL}?subject=${encodeURIComponent(
+  const positionName = (jobId) => {
+    if (jobId === circular.id) return c.position;
+    return jobs.find((job) => job.id === jobId)?.[language].title ?? t.general;
+  };
+
+  // সার্কুলারের আবেদন আলাদা ইমেইলে যাবে
+  const emailFor = (jobId) =>
+    jobId === circular.id ? circular.email : CAREER_EMAIL;
+
+  const mailLink = (position, email) =>
+    `mailto:${email}?subject=${encodeURIComponent(
       `${t.subject}: ${position}`,
     )}`;
 
   const submitCv = async () => {
     const position = positionName(cv.jobId);
     if (!CV_UPLOAD_URL) {
-      window.location.href = mailLink(position);
+      window.location.href = mailLink(position, emailFor(cv.jobId));
       return;
     }
     setStatus("sending");
@@ -470,6 +584,7 @@ const Career = () => {
       const data = new FormData();
       data.append("cv", cv.file);
       data.append("position", position);
+      data.append("email", emailFor(cv.jobId));
       const response = await fetch(CV_UPLOAD_URL, {
         method: "POST",
         body: data,
@@ -501,12 +616,116 @@ const Career = () => {
           {t.heroText}
         </p>
         <a
-          href="#open-positions"
+          href="#circular"
           className="block sm:inline-block mt-8 bg-yellow-500 text-black font-bold px-6 py-3 rounded-md hover:bg-yellow-400 hover:scale-105 transition-all shadow-lg"
         >
           {t.viewJobs}
         </a>
       </header>
+
+      {/* নিয়োগ বিজ্ঞপ্তি */}
+      <section id="circular" className="max-w-6xl mx-auto px-4 pt-12 md:pt-16">
+        <article className="bg-white rounded-2xl shadow-xl border-t-4 border-[#004d5a] overflow-hidden">
+          <div className="bg-teal-50 text-center px-4 py-6 md:px-8">
+            <span
+              className={`inline-block rounded-full px-4 py-1 text-xs font-bold ${
+                circularOpen
+                  ? "bg-green-100 text-green-800"
+                  : "bg-red-100 text-red-700"
+              }`}
+            >
+              {c.label} • {circularOpen ? t.hiring : t.closed}
+            </span>
+            <h2 className="mt-3 text-xl md:text-3xl font-bold text-[#004d5a]">
+              {c.title}
+            </h2>
+            <p className="mt-2 font-semibold">{c.organisation}</p>
+            <p className="mt-1 text-sm md:text-base">
+              {c.positionLabel}: {c.position}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 p-4 sm:p-6 md:p-8">
+            <div className="lg:col-span-2">
+              <a
+                href={circular.image}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block lg:sticky lg:top-28 text-center"
+              >
+                <img
+                  src={circular.image}
+                  alt={c.title}
+                  loading="lazy"
+                  className="w-full max-w-md mx-auto h-auto rounded-xl border border-gray-200 shadow-md"
+                />
+                <span className="inline-block mt-2 text-sm font-semibold text-[#004d5a] underline">
+                  {c.viewImage}
+                </span>
+              </a>
+            </div>
+
+            <div className="lg:col-span-3 space-y-6 min-w-0">
+              <p>{c.intro}</p>
+
+              {[
+                [c.dutiesTitle, c.duties],
+                [c.qualificationTitle, c.qualifications],
+                [c.salaryTitle, [c.salary, c.benefits]],
+              ].map(([title, items]) => (
+                <div key={title}>
+                  <h3 className="text-lg font-bold text-[#004d5a]">{title}</h3>
+                  <ul className="list-disc pl-5 mt-2 space-y-1 text-sm md:text-base">
+                    {items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+
+              <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 sm:p-5">
+                <h3 className="text-lg font-bold text-[#004d5a]">
+                  {c.howTitle}
+                </h3>
+                <p className="mt-2 text-sm md:text-base">{c.how}</p>
+                <p className="mt-3 text-sm break-all">
+                  📧{" "}
+                  <a
+                    href={`mailto:${circular.email}`}
+                    className="font-semibold"
+                  >
+                    {circular.email}
+                  </a>
+                </p>
+                <p className="mt-1 text-sm">📞 {circular.phone} (WhatsApp)</p>
+                <p className="mt-3 font-bold text-red-700">{c.deadlineText}</p>
+
+                {circularOpen ? (
+                  <div className="mt-4 flex flex-col sm:flex-row gap-3">
+                    <button
+                      type="button"
+                      onClick={() => pickFile(circular.id)}
+                      className="bg-yellow-500 text-black px-6 py-2.5 rounded-md font-bold hover:bg-yellow-400 transition-all"
+                    >
+                      {t.apply}
+                    </button>
+                    <a
+                      href={`https://wa.me/${circular.whatsapp}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-center bg-[#004d5a] text-white px-6 py-2.5 rounded-md font-bold hover:bg-[#003842] transition-all"
+                    >
+                      WhatsApp
+                    </a>
+                  </div>
+                ) : (
+                  <p className="mt-3 font-semibold">{c.expired}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
 
       {/* Why join */}
       <section className="max-w-6xl mx-auto px-4 py-12 md:py-16">
@@ -609,6 +828,14 @@ const Career = () => {
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
+                      {job.id === circular.id && (
+                        <a
+                          href="#circular"
+                          className="block mt-4 text-sm font-semibold text-[#004d5a] underline"
+                        >
+                          {t.fullCircular}
+                        </a>
+                      )}
                       {job.open ? (
                         <button
                           type="button"
@@ -694,7 +921,7 @@ const Career = () => {
                   <p className="mt-3 text-sm">
                     {t.attachNote}
                     <span className="block mt-1 font-semibold break-all">
-                      {CAREER_EMAIL}
+                      {emailFor(cv.jobId)}
                     </span>
                   </p>
                 )}
