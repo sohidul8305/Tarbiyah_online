@@ -356,7 +356,7 @@ const MENU = [
   { key: "attendance", label: "Attendance" },
   { key: "leaves", label: "Leave Management" },
   { key: "performance", label: "Performance" },
-  { key: "recruitment", label: "Recruitment" },
+  { key: "recruitment", label: "Job CV" },
   { key: "training", label: "Training" },
   { key: "documents", label: "Documents" },
   { key: "announcements", label: "Announcements" },
