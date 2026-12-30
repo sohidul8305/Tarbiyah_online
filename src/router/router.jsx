@@ -231,7 +231,7 @@ export const router = createBrowserRouter([
       { path: "/donate", element: <Donate /> },
       { path: "/safe-residence", element: <Safe_residence></Safe_residence> },
       {
-        path: "/tarbiyah-online",
+        path: "/tarbiyah-shop",
         element: <Tarbiyah_online></Tarbiyah_online>,
       },
 

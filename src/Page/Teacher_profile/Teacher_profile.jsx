@@ -114,7 +114,7 @@ const TeacherProfile = () => {
           );
 
           if (res.status === 404) {
-            // ✅ নতুন টিচার: কোনো প্রোফাইল নেই, তাই সরাসরি এডিট মোড অন করব
+            // ✅ নতুন টিচার কোনো প্রোফাইল নেই, তাই সরাসরি এডিট মোড অন করব
             setTeacher(defaults);
             setEditData(defaults);
             setIsEditing(true);

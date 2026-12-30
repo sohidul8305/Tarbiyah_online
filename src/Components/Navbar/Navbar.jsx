@@ -307,7 +307,7 @@ const Navbar = () => {
                 {t.safeResidence}
               </Link>
               <Link
-                to="/tarbiyah-online"
+                to="/tarbiyah-shop"
                 className="block px-4 py-2 hover:bg-gray-100"
               >
                 {t.tarbiyahOnline}
@@ -582,7 +582,7 @@ const Navbar = () => {
                 {t.safeResidence}
               </Link>
               <Link
-                to="/tarbiyah-online"
+                to="/tarbiyah-shop"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block py-1 hover:text-teal-700"
               >
