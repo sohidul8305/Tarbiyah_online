@@ -317,7 +317,7 @@ const Register = () => {
                   )}
                 </div>
 
-                {/* Preferred Course / পছন্দের কোর্স (নতুন যুক্ত করা ফিল্ড) */}
+                {/* Preferred Course পছন্দের কোর্স (নতুন যুক্ত করা ফিল্ড) */}
                 <div>
                   <select
                     {...register("course", {
