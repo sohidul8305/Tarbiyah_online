@@ -3514,7 +3514,7 @@ const ApplicantFormModal = ({ initial, jobs, onSave, onCancel, saving }) => {
     if (!form.name.trim()) return setErr("Name required");
     if (!form.jobId) return setErr("Job required");
     const job = jobs.find((j) => j._id === form.jobId);
-    onSave({ ...form, jobTitle: job?.title || "" });
+    onSave({ ...form, jobTitle: job?.title || initial?.jobTitle || "" });
   };
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -3533,6 +3533,9 @@ const ApplicantFormModal = ({ initial, jobs, onSave, onCancel, saving }) => {
           className={inputCls}
         >
           <option value="">— Select —</option>
+          {initial?.jobId && !jobs.some((j) => j._id === initial.jobId) && (
+            <option value={initial.jobId}>{initial.jobTitle}</option>
+          )}
           {jobs.map((j) => (
             <option key={j._id} value={j._id}>
               {j.title} — {j.department}
@@ -4300,6 +4303,33 @@ const ManagerDashboard = () => {
     return () => clearInterval(id);
   }, [loadContacts]);
 
+  // ===== ওয়েবসাইট থেকে আসা আবেদন: শুরুতে লোড + প্রতি ৩০ সেকেন্ডে refresh =====
+  useEffect(() => {
+    loadRecruitment();
+    const id = setInterval(() => {
+      if (!document.hidden) loadRecruitment();
+    }, 30000);
+    return () => clearInterval(id);
+  }, [loadRecruitment]);
+
+  // ===== CV ডাউনলোড (টোকেন লাগে, তাই সরাসরি লিংক নয়) =====
+  const downloadCv = async (a) => {
+    try {
+      const res = await fetch(`${API}/api/manager/applicants/${a._id}/cv`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) throw new Error("CV পাওয়া যায়নি");
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = a.cvName || "cv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      alert(e.message || "Download failed");
+    }
+  };
+
   // ===== Tab-based loading =====
   useEffect(() => {
     if (tab === "staff") loadStaff();
@@ -4821,6 +4851,12 @@ const ManagerDashboard = () => {
                   contacts.filter((c) => c.status === "new").length > 0 && (
                     <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
                       {contacts.filter((c) => c.status === "new").length}
+                    </span>
+                  )}
+                {m.key === "recruitment" &&
+                  applicants.some((a) => a.stage === "Applied") && (
+                    <span className="ml-2 text-[10px] bg-[#b8892b] text-white px-1.5 py-0.5 rounded-full">
+                      {applicants.filter((a) => a.stage === "Applied").length}
                     </span>
                   )}
                 {m.key === "complaints" && complaints.length > 0 && (
@@ -5451,13 +5487,38 @@ const ManagerDashboard = () => {
                 ) : (
                   <div className="bg-white rounded-xl border border-gray-200 divide-y">
                     {applicants.map((a) => (
-                      <div key={a._id} className="p-3 flex items-center gap-3">
-                        <div className="flex-1">
+                      <div
+                        key={a._id}
+                        className="p-3 flex flex-wrap items-center gap-3"
+                      >
+                        <div className="flex-1 min-w-[200px]">
                           <p className="font-semibold text-sm">{a.name}</p>
                           <p className="text-xs text-gray-500">
                             {a.jobTitle} · {a.stage}
                           </p>
+                          <p className="text-xs text-gray-600 flex flex-wrap gap-x-4 mt-1">
+                            {a.phone && (
+                              <a href={`tel:${a.phone}`}>📞 {a.phone}</a>
+                            )}
+                            {a.email && (
+                              <a
+                                href={`mailto:${a.email}`}
+                                className="break-all"
+                              >
+                                ✉ {a.email}
+                              </a>
+                            )}
+                            <span>🕒 {fmtDateTime(a.createdAt)}</span>
+                          </p>
                         </div>
+                        {a.cvFile && (
+                          <button
+                            onClick={() => downloadCv(a)}
+                            className="text-xs font-semibold bg-[#004d5a] text-white px-3 py-1.5 rounded-lg hover:bg-[#003842]"
+                          >
+                            ⬇ CV
+                          </button>
+                        )}
                         <button
                           onClick={() =>
                             setModal({ type: "applicant", data: a })

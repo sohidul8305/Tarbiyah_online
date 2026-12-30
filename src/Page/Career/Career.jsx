@@ -431,14 +431,14 @@ const translations = {
     changeFile: "Change file",
     cancel: "Cancel",
     submit: "Submit CV",
+    yourName: "Your name *",
+    yourPhone: "Mobile number *",
+    yourEmail: "Email (optional)",
     sending: "Sending...",
     sent: "Your CV has been sent.",
     failed: "Could not send the CV. Please try again or email it to us.",
     badType: "Please choose a PDF, DOC or DOCX file.",
     tooBig: "The file must be 5 MB or smaller.",
-    attachNote:
-      "Your email app will open. Please attach this file to the email before sending.",
-    openEmail: "Open Email",
   },
   bn: {
     home: "হোম",
@@ -490,23 +490,22 @@ const translations = {
     changeFile: "ফাইল বদলান",
     cancel: "বাতিল",
     submit: "সিভি জমা দিন",
+    yourName: "আপনার নাম *",
+    yourPhone: "মোবাইল নম্বর *",
+    yourEmail: "ইমেইল (ঐচ্ছিক)",
     sending: "পাঠানো হচ্ছে...",
     sent: "আপনার সিভি পাঠানো হয়েছে।",
     failed: "সিভি পাঠানো যায়নি। আবার চেষ্টা করুন অথবা ইমেইল করুন।",
     badType: "PDF, DOC অথবা DOCX ফাইল দিন।",
     tooBig: "ফাইলের সাইজ সর্বোচ্চ 5 MB হতে হবে।",
-    attachNote:
-      "আপনার ইমেইল অ্যাপ খুলবে। পাঠানোর আগে ইমেইলে এই ফাইলটি যুক্ত করে দিন।",
-    openEmail: "ইমেইল খুলুন",
   },
 };
 
 // সিভি যে ইমেইলে যাবে
 const CAREER_EMAIL = "hello.tarbiyah@gmail.com";
 
-// Backend এর CV upload API এর লিংক এখানে দিন (POST, multipart/form-data)।
-// খালি থাকলে ইমেইল অ্যাপ খুলবে, ফাইলটি আবেদনকারীকে নিজে যুক্ত করতে হবে।
-const CV_UPLOAD_URL = "";
+// আবেদন ও CV ম্যানেজার ড্যাশবোর্ডে জমা হয়
+const CV_UPLOAD_URL = "https://api.tarbiyahonline.com/api/manager/apply";
 
 const MAX_CV_SIZE = 5 * 1024 * 1024; // 5 MB
 
@@ -521,6 +520,7 @@ const Career = () => {
   const fileInput = useRef(null);
   const [cv, setCv] = useState(null); // { file, jobId }
   const [status, setStatus] = useState(""); // "", sending, sent, failed, badType, tooBig
+  const [person, setPerson] = useState({ name: "", phone: "", email: "" });
   const [target, setTarget] = useState(null); // কোন পদের জন্য, null = সাধারণ
 
   // কম্পিউটার বা মোবাইলের ফাইল বাছাই করার উইন্ডো খোলে
@@ -568,29 +568,24 @@ const Career = () => {
   const emailFor = (jobId) =>
     jobId === circular.id ? circular.email : CAREER_EMAIL;
 
-  const mailLink = (position, email) =>
-    `mailto:${email}?subject=${encodeURIComponent(
-      `${t.subject}: ${position}`,
-    )}`;
-
-  const submitCv = async () => {
-    const position = positionName(cv.jobId);
-    if (!CV_UPLOAD_URL) {
-      window.location.href = mailLink(position, emailFor(cv.jobId));
-      return;
-    }
+  const submitCv = async (event) => {
+    event.preventDefault();
     setStatus("sending");
     try {
       const data = new FormData();
+      data.append("name", person.name);
+      data.append("phone", person.phone);
+      data.append("email", person.email);
+      data.append("jobId", cv.jobId ?? "general");
+      data.append("jobTitle", positionName(cv.jobId));
       data.append("cv", cv.file);
-      data.append("position", position);
-      data.append("email", emailFor(cv.jobId));
       const response = await fetch(CV_UPLOAD_URL, {
         method: "POST",
         body: data,
       });
       if (!response.ok) throw new Error("Upload failed");
       setCv(null);
+      setPerson({ name: "", phone: "", email: "" });
       setStatus("sent");
     } catch {
       setStatus("failed");
@@ -917,32 +912,55 @@ const Career = () => {
                 <p className="mt-1 rounded-md bg-teal-50 px-3 py-2 text-sm font-semibold break-all">
                   📄 {cv.file.name}
                 </p>
-                {!CV_UPLOAD_URL && (
-                  <p className="mt-3 text-sm">
-                    {t.attachNote}
-                    <span className="block mt-1 font-semibold break-all">
-                      {emailFor(cv.jobId)}
-                    </span>
-                  </p>
-                )}
               </>
             )}
 
             {status && (
               <p role="status" className="mt-3 text-sm font-semibold">
                 {t[status]}
+                {status === "failed" && (
+                  <span className="block break-all">{emailFor(cv?.jobId)}</span>
+                )}
               </p>
+            )}
+
+            {cv && (
+              <form
+                id="apply-form"
+                onSubmit={submitCv}
+                className="mt-4 space-y-3"
+              >
+                {[
+                  ["name", "text", t.yourName, true],
+                  ["phone", "tel", t.yourPhone, true],
+                  ["email", "email", t.yourEmail, false],
+                ].map(([key, type, label, required]) => (
+                  <input
+                    key={key}
+                    type={type}
+                    required={required}
+                    maxLength={key === "phone" ? 30 : 100}
+                    value={person[key]}
+                    onChange={(e) =>
+                      setPerson((p) => ({ ...p, [key]: e.target.value }))
+                    }
+                    placeholder={label}
+                    aria-label={label}
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#006b7a]"
+                  />
+                ))}
+              </form>
             )}
 
             <div className="mt-5 flex flex-col sm:flex-row justify-center gap-3">
               {cv && (
                 <button
-                  type="button"
-                  onClick={submitCv}
+                  type="submit"
+                  form="apply-form"
                   disabled={status === "sending"}
                   className="bg-[#004d5a] text-white px-5 py-2 rounded-md font-bold hover:bg-[#003842] disabled:opacity-60"
                 >
-                  {CV_UPLOAD_URL ? t.submit : t.openEmail}
+                  {t.submit}
                 </button>
               )}
               {status !== "sent" && (
